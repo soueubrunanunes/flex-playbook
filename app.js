@@ -1,0 +1,459 @@
+/* Playbook de Vendas Flex.
+   O conteúdo e o login ficam no Supabase. Este arquivo só desenha as telas e conversa com ele. */
+(function () {
+  'use strict';
+  var CFG = window.PLAYBOOK_CONFIG || {};
+  var ICONS = ['dollar', 'clock', 'brief', 'percent', 'shield', 'file', 'chat', 'star'];
+  var ICON_NAMES = { dollar: 'Cifrão (preço)', clock: 'Relógio (tempo)', brief: 'Maleta (fornecedor)', percent: 'Porcentagem (desconto)', shield: 'Escudo (concorrente)', file: 'Documento (proposta)', chat: 'Balão (conversa)', star: 'Estrela (case)' };
+
+  var sb = window.supabase.createClient(CFG.url, CFG.key, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  });
+
+  var S = { booted: false, user: null, situacoes: [], categorias: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
+
+  /* ---------- utilitários ---------- */
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
+  function slug(t) { return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'situacao'; }
+  function isEditor() { return S.user && S.user.papel === 'gestor'; }
+  function sit(id) { return S.situacoes.filter(function (s) { return s.id === id; })[0]; }
+  function cat(id) { return S.categorias.filter(function (c) { return c.id === id; })[0] || { id: id, nome: id, icone: 'chat' }; }
+  function etapa(n) { return S.etapas.filter(function (e) { return e.n === +n; })[0]; }
+  function count(id) { return S.counts[id] || 0; }
+  function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); }, 3200); }
+  function go(h) { if (location.hash === h) render(); else location.hash = h; }
+
+  function friendly(err) {
+    var m = String((err && (err.message || err.msg)) || err || '');
+    var code = String((err && err.code) || '');
+    if ((err && err.status === 429) || /rate.?limit|too many/i.test(m + code)) return 'Muitas pessoas tentando ao mesmo tempo. Espere alguns segundos e tente de novo.';
+    if (/invalid login credentials|invalid_credentials/i.test(m + code)) return 'E-mail ou senha incorretos.';
+    if (/not confirmed|email_not_confirmed/i.test(m + code)) return 'Esta conta ainda não foi liberada. Fale com o seu gestor.';
+    if (/failed to fetch|networkerror|load failed|network/i.test(m)) return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+    if (/row-level security|permission denied/i.test(m)) return 'Você não tem permissão para fazer isso.';
+    if (/reauth|recent login|same password|should be different/i.test(m)) return 'Por segurança, saia, entre de novo e tente outra vez. A nova senha também precisa ser diferente da atual.';
+    return 'Algo deu errado. Tente de novo; se continuar, fale com o seu gestor.';
+  }
+
+  /* ---------- dados ---------- */
+  async function loadAll() {
+    var ses = (await sb.auth.getSession()).data.session;
+    if (!ses) throw new Error('sem sessão');
+    var uid = ses.user.id;
+    var r = await Promise.all([
+      sb.from('profiles').select('id,email,nome,papel').eq('id', uid).maybeSingle(),
+      sb.from('categorias').select('*').order('ordem'),
+      sb.from('etapas').select('*').order('n'),
+      sb.from('situacoes').select('*').order('ordem').order('titulo'),
+      sb.rpc('contagem_consultas')
+    ]);
+    for (var i = 0; i < r.length; i++) if (r[i].error) throw r[i].error;
+    if (!r[0].data) { var e = new Error('perfil não encontrado'); e.perfil = true; throw e; }
+    S.user = r[0].data;
+    S.categorias = r[1].data || [];
+    S.etapas = r[2].data || [];
+    S.situacoes = r[3].data || [];
+    S.counts = {};
+    (r[4].data || []).forEach(function (x) { S.counts[x.situacao_id] = Number(x.total); });
+  }
+  function resetState() { S.user = null; S.situacoes = []; S.categorias = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
+
+  /* ---------- peças ---------- */
+  function sidebar(active, sub) {
+    var h = '<aside class="sb" aria-label="Menu">' +
+      '<div class="brand"><div class="logo">F</div><div><b>Flex</b><span>Playbook de Vendas</span></div></div>';
+    if (isEditor()) h += '<div class="modebar">' + ic('edit') + 'Modo edição · só gestores</div>';
+    h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
+      '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>' +
+      '<div class="grp">Situações</div>';
+    S.categorias.forEach(function (c) {
+      var n = S.situacoes.filter(function (s) { return s.categoria === c.id; }).length;
+      h += '<a class="nav ' + (active === 'cat:' + c.id ? 'on' : '') + '" href="#/categoria/' + esc(c.id) + '">' + ic(c.icone) + esc(c.nome) + '<span class="cnt">' + n + '</span></a>';
+      if (sub && sub.categoria === c.id) {
+        h += '<div class="sbsub">';
+        S.situacoes.filter(function (s) { return s.categoria === c.id; }).forEach(function (s) {
+          h += '<a class="' + (s.id === sub.id ? 'on' : '') + '" href="#/situacao/' + esc(s.id) + '">' + esc(s.titulo) + '</a>';
+        });
+        h += '</div>';
+      }
+    });
+    h += '<div class="grp">Processo</div><a class="nav ' + (active === 'etapas' ? 'on' : '') + '" href="#/etapas">' + ic('route') + 'Etapas do funil</a>' +
+      '<div class="grp">Biblioteca</div><a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/biblioteca">' + ic('clip') + 'Modelos e materiais</a>';
+    if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
+    h += '<div class="spacer"></div>' +
+      '<div class="user"><a href="#/conta" title="Minha conta"><div class="avatar" style="' + (isEditor() ? 'background:var(--mint)' : '') + '">' + esc((S.user.nome || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(S.user.nome) + '</b><span>' + (isEditor() ? 'Gestor · editor' : 'Vendedor') + '</span></div></a><button class="out" data-act="logout">Sair</button></div>' +
+      '</aside>';
+    return h;
+  }
+  function bottomNav(active) {
+    function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
+    var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/', 'home', 'Início', active === 'home') + a('#/categoria/' + esc(first), 'chat', 'Situações', /^cat/.test(active)) + a('#/etapas', 'route', 'Etapas', active === 'etapas') + a('#/biblioteca', 'book', 'Biblioteca', active === 'bib') + '</nav>';
+  }
+  function layout(active, sub, inner) {
+    return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
+  }
+  function firstName() { return String(S.user.nome || '').split(' ')[0]; }
+  function topbar(extra) {
+    return '<div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><span>Olá, <b>' + esc(firstName()) + '</b></span><span class="kbd hide-m">' + (extra || 'Ctrl K para buscar') + '</span></div>';
+  }
+
+  /* ---------- telas ---------- */
+  function vHome() {
+    var quick = S.situacoes.slice(0, 5).map(function (s, i) {
+      return '<a class="qc" href="#/situacao/' + esc(s.id) + '"><span class="dot c' + (i % 4) + '">' + ic(s.icone) + '</span>' + esc(s.titulo) + '</a>';
+    }).join('');
+    var nodes = S.etapas.map(function (e, i) {
+      return '<a class="nd" href="#/etapa/' + e.n + '"><div class="c c' + (i % 4) + '">' + e.n + '</div><span>' + esc(e.nome) + '</span></a>';
+    }).join('');
+    var anyCount = S.situacoes.some(function (s) { return count(s.id) > 0; });
+    var top = S.situacoes.slice().sort(function (a, b) { return count(b.id) - count(a.id); }).slice(0, 3).map(function (s, i) {
+      return '<a class="mc" href="#/situacao/' + esc(s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(s.icone) + '</div><div><b>' + esc(s.titulo) + '</b><small>' + esc(cat(s.categoria).nome) + (count(s.id) ? ' · ' + count(s.id) + ' consultas' : '') + '</small></div></a>';
+    }).join('');
+    var inner = '<div class="view">' + topbar() +
+      '<h1 class="big">O que o cliente acabou de dizer?</h1><p class="sub">Digite ou escolha. A resposta aparece na hora, em poucos passos.</p>' +
+      '<div class="searchwrap"><label class="search">' + ic('search') + '<input id="q" type="search" autocomplete="off" placeholder="Digite o que ele disse…" value="' + esc(S.q) + '" aria-label="Buscar situação"></label><div id="results"></div></div>' +
+      '<div class="quick stag">' + quick + '<a class="qc more" href="#/categoria/' + esc((S.categorias[0] || {}).id || '') + '">Ver todas as situações</a></div>' +
+      '<div class="sec"><div class="sechead"><h2>Ou siga a trilha da venda</h2><a href="#/etapas">Ver todas as etapas →</a></div>' +
+      '<div class="trail"><div class="rail"></div><div class="nodes">' + nodes + '</div><p class="hint">Clique em uma etapa para ver o objetivo, o que perguntar e quando avançar.</p></div></div>' +
+      (S.situacoes.length ? '<div class="sec"><div class="sechead"><h2>' + (anyCount ? 'Mais consultadas nos últimos 30 dias' : 'Para começar') + '</h2></div><div class="cards3 stag">' + top + '</div></div>' : '') +
+      '</div>';
+    return layout('home', null, inner);
+  }
+
+  function pathHtml(s) {
+    return (s.caminhos || []).map(function (c, i) {
+      var id = s.id + ':' + i, open = S.openSet[id];
+      return '<div class="acc ' + (open ? 'open' : '') + '">' +
+        '<button class="h c' + (i % 4) + '" data-act="toggle" data-id="' + esc(id) + '" aria-expanded="' + (open ? 'true' : 'false') + '"><span>' + esc(c.nome) + '</span>' + ic('down') + '</button>' +
+        '<div class="panel"><div><div class="pin">' +
+        '<p class="said">“' + esc(c.cliente) + '”</p>' +
+        '<div class="do"><b>Faça</b>' + esc(c.faca) + '</div>' +
+        (c.fala ? '<div class="say"><div><b>Fala sugerida</b><p>' + esc(c.fala) + '</p></div><button class="btn sm sec" data-act="copy" data-t="' + esc(c.fala) + '">' + ic('copy') + 'Copiar</button></div>' : '') +
+        '</div></div></div></div>';
+    }).join('');
+  }
+  function vSituacao(id) {
+    var s = sit(id);
+    if (!s) return layout('', null, '<div class="view">' + topbar() + '<h1 class="big">Situação não encontrada</h1><a class="btn" href="#/">Voltar ao início</a></div>');
+    var e = etapa(s.etapa), c = cat(s.categoria);
+    var mats = (s.materiais || []).map(function (m) { return '<button class="mat" data-act="mat" data-t="' + esc(m.titulo) + '">' + ic(m.tipo === 'Case' ? 'star' : 'file') + esc(m.titulo) + '<small>' + esc(m.tipo) + '</small></button>'; }).join('') || '<p class="sub" style="font-size:15px;margin-top:8px">Nenhum material ligado a esta situação ainda.</p>';
+    var inner = '<div class="view"><div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><div class="crumb" style="margin:0"><a href="#/categoria/' + esc(c.id) + '">' + esc(c.nome) + '</a> › <b>' + esc(s.titulo) + '</b></div><span></span></div>' +
+      '<div class="sithead" style="margin-top:18px"><div class="ico">' + ic(s.icone) + '</div><h1>' + esc(s.titulo) + '</h1><span class="tag">' + esc(c.nome) + '</span>' +
+      '<div class="acts">' + (isEditor() ? '<a class="btn sec" href="#/editar/' + esc(s.id) + '">' + ic('edit') + 'Editar</a>' : '') + '</div></div>' +
+      '<div class="sitgrid"><div class="stag">' +
+      '<div class="root"><span class="lbl">Pergunte primeiro</span><p>“' + esc(s.pergunta) + '”</p></div>' +
+      '<div class="ask">E o cliente responde…</div>' + pathHtml(s) +
+      (s.evite ? '<div class="avoid"><b>Evite:</b> ' + esc(s.evite) + '</div>' : '') +
+      '</div><div class="side">' +
+      '<div class="box"><span class="lbl">Etapa do funil</span>' + (e ? '<a class="stagebadge" href="#/etapa/' + e.n + '"><span class="n c' + ((e.n - 1) % 4) + '">' + e.n + '</span><b>' + esc(e.nome) + '</b></a><p class="sub" style="font-size:14.5px;margin-top:8px">' + esc(e.objetivo) + '</p>' : '<p class="sub">Sem etapa definida.</p>') + '</div>' +
+      '<div class="box"><span class="lbl">Provas e materiais</span>' + mats + '</div></div></div></div>';
+    return layout('cat:' + s.categoria, s, inner);
+  }
+
+  function vCategoria(id) {
+    var c = cat(id), list = S.situacoes.filter(function (s) { return s.categoria === id; });
+    var rows = list.map(function (s, i) {
+      return '<a class="row" href="#/situacao/' + esc(s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(s.icone) + '</div><div><b>' + esc(s.titulo) + '</b><small>“' + esc(s.pergunta) + '”</small></div>' + ic('arrow', 'arrow') + '</a>';
+    }).join('') || '<p class="sub">Nenhuma situação nesta categoria ainda.</p>';
+    return layout('cat:' + id, null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">' + esc(c.nome) + '</h1><p class="sub">' + list.length + ' situações. Escolha a que mais se parece com o que o cliente disse.</p><div class="list stag">' + rows + '</div></div>');
+  }
+
+  function vEtapas() {
+    var cards = S.etapas.map(function (e, i) {
+      var n = S.situacoes.filter(function (s) { return s.etapa === e.n; }).length;
+      return '<a class="etcard" href="#/etapa/' + e.n + '"><div class="n c' + (i % 4) + '">' + e.n + '</div><b>' + esc(e.nome) + '</b><p>' + esc(e.objetivo) + '</p><span class="tag" style="align-self:flex-start">' + n + ' situações</span></a>';
+    }).join('');
+    return layout('etapas', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Trilha da venda</h1><p class="sub">Etapas da venda. Em cada uma: o objetivo, o que perguntar e quando avançar.</p><div class="etgrid stag">' + cards + '</div></div>');
+  }
+  function vEtapa(n) {
+    var e = etapa(n);
+    if (!e) return vEtapas();
+    var list = S.situacoes.filter(function (s) { return s.etapa === e.n; });
+    var rows = list.map(function (s, i) { return '<a class="row" href="#/situacao/' + esc(s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(s.icone) + '</div><div><b>' + esc(s.titulo) + '</b><small>' + esc(cat(s.categoria).nome) + '</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') || '<p class="sub">Nenhuma situação ligada a esta etapa ainda.</p>';
+    var prev = etapa(e.n - 1), next = etapa(e.n + 1);
+    var inner = '<div class="view">' + topbar() + '<div class="crumb" style="margin-top:14px"><a href="#/etapas">Etapas</a> › <b>' + esc(e.nome) + '</b></div>' +
+      '<div class="sithead"><div class="ico c' + ((e.n - 1) % 4) + '" style="font-weight:800;font-size:24px;color:var(--icon)">' + e.n + '</div><h1>' + esc(e.nome) + '</h1></div>' +
+      '<div class="sitgrid"><div class="stag"><div class="root"><span class="lbl">Objetivo</span><p>' + esc(e.objetivo) + '</p></div>' +
+      '<div class="box" style="margin-top:16px"><span class="lbl">Perguntas para fazer</span><div class="qlist">' + (e.perguntas || []).map(function (q) { return '<div>“' + esc(q) + '”</div>'; }).join('') + '</div></div>' +
+      '<div class="note" style="margin-top:16px"><b>Avance quando:</b> ' + esc(e.avance) + '</div>' +
+      '<div class="sechead" style="margin-top:28px"><h2>Situações desta etapa</h2></div><div class="list" style="margin-top:0">' + rows + '</div></div>' +
+      '<div class="side"><div class="box"><span class="lbl">Navegar</span>' +
+      (prev ? '<a class="mat" href="#/etapa/' + prev.n + '">' + ic('arrow') + 'Anterior: ' + esc(prev.nome) + '</a>' : '') +
+      (next ? '<a class="mat" href="#/etapa/' + next.n + '">' + ic('arrow') + 'Próxima: ' + esc(next.nome) + '</a>' : '') + '</div></div></div></div>';
+    return layout('etapas', null, inner);
+  }
+
+  function vBiblioteca() {
+    var rows = [];
+    S.situacoes.forEach(function (s) { (s.materiais || []).forEach(function (m) { rows.push({ m: m, s: s }); }); });
+    var h = rows.map(function (r, i) { return '<a class="row" href="#/situacao/' + esc(r.s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(r.m.tipo === 'Case' ? 'star' : 'file') + '</div><div><b>' + esc(r.m.titulo) + '</b><small>' + esc(r.m.tipo) + ' · usado em “' + esc(r.s.titulo) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') || '<p class="sub">Nenhum material cadastrado ainda.</p>';
+    return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Modelos e materiais</h1><p class="sub">Tudo o que está ligado a alguma situação.</p><div class="list stag">' + h + '</div></div>');
+  }
+
+  function vConta() {
+    var inner = '<div class="view">' + topbar('') + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Minha conta</h1>' +
+      '<div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Seus dados</span><p style="margin-top:8px;font-size:17px"><b>' + esc(S.user.nome) + '</b><br><span class="sub" style="font-size:15px">' + esc(S.user.email) + ' · ' + (isEditor() ? 'Gestor' : 'Vendedor') + '</span></p></div>' +
+      '<form id="pf" class="box" style="margin-top:18px;max-width:560px" novalidate><span class="lbl">Trocar a senha</span>' +
+      '<div class="field" style="margin-top:12px"><label for="np">Nova senha (mínimo 8 caracteres)</label><input class="inp" id="np" type="password" autocomplete="new-password"></div>' +
+      '<div class="field" style="margin-top:12px"><label for="np2">Repita a nova senha</label><input class="inp" id="np2" type="password" autocomplete="new-password"></div>' +
+      '<div id="pmsg"></div><button class="btn" type="submit" style="margin-top:16px">Salvar nova senha</button>' +
+      '<p class="sub" style="font-size:14px;margin-top:12px">Esqueceu a senha? Peça ao seu gestor para definir uma nova.</p></form></div>';
+    return layout('conta', null, inner);
+  }
+
+  /* ---------- edição (gestor) ---------- */
+  function blankSit() { return { id: '', titulo: '', categoria: (S.categorias[0] || {}).id || '', etapa: (S.etapas[0] || {}).n || 1, icone: 'chat', pergunta: '', caminhos: [{ nome: 'Caminho 1', cliente: '', faca: '', fala: '' }], evite: '', materiais: [] }; }
+  function previewHtml(d) {
+    return '<div class="pv"><div class="t"><span class="ico">' + ic(d.icone) + '</span>' + esc(d.titulo || 'Sem título') + '</div>' +
+      '<div class="r">“' + esc(d.pergunta || 'Pergunta inicial…') + '”</div>' +
+      d.caminhos.map(function (c, i) { return '<div class="m"><i class="c' + (i % 4) + '"></i>' + esc(c.nome || 'Caminho') + '</div>'; }).join('') +
+      (d.evite ? '<div class="e"><b>Evite:</b> ' + esc(d.evite) + '</div>' : '') + '</div>';
+  }
+  function opts(list, cur, v, t) { return list.map(function (x) { return '<option value="' + esc(v(x)) + '" ' + (String(v(x)) === String(cur) ? 'selected' : '') + '>' + esc(t(x)) + '</option>'; }).join(''); }
+  function vEditar(id) {
+    if (!isEditor()) return layout('', null, '<div class="view">' + topbar() + '<h1 class="big">Só gestores editam</h1><p class="sub">Peça acesso de gestor para alterar o conteúdo.</p><a class="btn" href="#/">Voltar</a></div>');
+    var isNew = id === 'novo';
+    if (!isNew && !sit(id)) return vSituacao(id);
+    if (!S.draft || S.draft._for !== id) {
+      var base = isNew ? blankSit() : clone(sit(id));
+      base.caminhos = base.caminhos || []; base.materiais = base.materiais || [];
+      base._for = id; S.draft = base;
+    }
+    var d = S.draft;
+    var br = d.caminhos.map(function (c, i) {
+      return '<div class="br c' + (i % 4) + '"><div class="brh"><input data-k="caminhos.' + i + '.nome" value="' + esc(c.nome) + '" aria-label="Nome do caminho">' +
+        '<button class="ib" data-act="mv" data-i="' + i + '" data-d="-1" title="Subir" aria-label="Subir">' + ic('up') + '</button>' +
+        '<button class="ib" data-act="mv" data-i="' + i + '" data-d="1" title="Descer" aria-label="Descer">' + ic('down') + '</button>' +
+        '<button class="ib" data-act="rmpath" data-i="' + i + '" title="Remover" aria-label="Remover caminho">' + ic('trash') + '</button></div>' +
+        '<div class="field"><label>O cliente diz</label><input class="inp" data-k="caminhos.' + i + '.cliente" value="' + esc(c.cliente) + '"></div>' +
+        '<div class="field"><label>Faça</label><textarea class="inp" rows="2" data-k="caminhos.' + i + '.faca">' + esc(c.faca) + '</textarea></div>' +
+        '<div class="field"><label>Fala sugerida (o vendedor pode copiar)</label><textarea class="inp" rows="2" data-k="caminhos.' + i + '.fala">' + esc(c.fala) + '</textarea></div></div>';
+    }).join('');
+    var mats = d.materiais.map(function (m, i) {
+      return '<div class="matrow"><select class="inp" data-k="materiais.' + i + '.tipo">' + opts(['Case', 'Modelo', 'Tabela', 'Regra', 'Vídeo'], m.tipo, function (x) { return x; }, function (x) { return x; }) + '</select><input class="inp" data-k="materiais.' + i + '.titulo" value="' + esc(m.titulo) + '" placeholder="Nome do material"><button class="ib" data-act="rmmat" data-i="' + i + '" aria-label="Remover material">' + ic('trash') + '</button></div>';
+    }).join('');
+    var inner = '<div class="view"><div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><div class="crumb" style="margin:0">' + (isNew ? 'Nova situação' : '<a href="#/situacao/' + esc(id) + '">' + esc(sit(id).titulo) + '</a> › <b>Editar</b>') + '</div><span></span></div>' +
+      '<div class="sithead" style="margin-top:16px"><h1>' + (isNew ? 'Nova situação' : 'Editar situação') + '</h1><span class="status"><i></i>Rascunho</span>' +
+      '<div class="acts"><button class="btn ghost" data-act="cancel">Cancelar</button><button class="btn" data-act="publish">Publicar</button></div></div>' +
+      '<div class="edgrid"><div class="form">' +
+      '<div class="field"><label>Título da situação</label><input class="inp" data-k="titulo" value="' + esc(d.titulo) + '" placeholder="Ex.: Está caro"></div>' +
+      '<div class="two"><div class="field"><label>Categoria</label><select class="inp" data-k="categoria">' + opts(S.categorias, d.categoria, function (c) { return c.id; }, function (c) { return c.nome; }) + '</select></div>' +
+      '<div class="field"><label>Etapa do funil</label><select class="inp" data-k="etapa">' + opts(S.etapas, d.etapa, function (e) { return e.n; }, function (e) { return e.n + ' · ' + e.nome; }) + '</select></div></div>' +
+      '<div class="field"><label>Ícone</label><select class="inp" data-k="icone">' + opts(ICONS, d.icone, function (x) { return x; }, function (x) { return ICON_NAMES[x] || x; }) + '</select></div>' +
+      '<div class="field"><label>Pergunte primeiro</label><textarea class="inp" rows="2" data-k="pergunta" placeholder="A primeira pergunta que o vendedor deve fazer">' + esc(d.pergunta) + '</textarea></div>' +
+      '<div class="sect"><h3>Caminhos da resposta</h3><span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">Use as setas para reordenar</span></div>' + br +
+      '<button class="add" data-act="addpath">' + ic('plus') + 'Adicionar caminho</button>' +
+      '<div class="field"><label>Evite</label><textarea class="inp" rows="2" data-k="evite">' + esc(d.evite) + '</textarea></div>' +
+      '<div class="field"><label>Provas e materiais</label>' + mats + '<button class="add" data-act="addmat">' + ic('plus') + 'Adicionar material</button></div>' +
+      '</div><div class="edside side"><div class="box"><span class="lbl">Como o vendedor vê</span><div id="pv">' + previewHtml(d) + '</div></div>' +
+      '<div class="note">Ao publicar, todos os vendedores veem o texto novo na próxima vez que abrirem ou atualizarem a página. A versão anterior fica guardada no histórico.</div>' +
+      (isNew ? '' : '<button class="btn ghost" data-act="del">' + ic('trash') + 'Excluir situação</button>') + '</div></div></div>';
+    return layout(isNew ? 'novo' : 'cat:' + d.categoria, null, inner);
+  }
+
+  /* ---------- login e estados ---------- */
+  function vLoading() { return '<div class="center"><div class="logo">F</div><p>Carregando o playbook…</p></div>'; }
+  function vLoadError() { return '<div class="center"><div class="logo">F</div><h2>Não foi possível abrir o playbook</h2><p>' + esc(S.loadError) + '</p><div style="display:flex;gap:10px;margin-top:16px"><button class="btn" data-act="retry">Tentar de novo</button><button class="btn ghost" data-act="logout">Sair</button></div></div>'; }
+  function vLogin() {
+    return '<div class="login view"><div class="left"><div class="brand"><div class="logo" style="background:#fff">F</div><div><b>Flex</b><span style="color:#4B3FA0">Playbook de Vendas</span></div></div>' +
+      '<div class="hero"><h1>Seu guia de negociação, sempre à mão.</h1><ul>' +
+      ['Respostas para as objeções mais comuns', 'Quando avançar, insistir ou parar', 'Funciona no computador e no celular'].map(function (t) { return '<li><span>' + ic('check') + '</span>' + t + '</li>'; }).join('') + '</ul></div></div>' +
+      '<div class="right"><div class="card"><div class="lockic">' + ic('lock') + '</div><h2>Entrar no playbook</h2>' +
+      '<p class="s">Use o e-mail da Flex e a senha que o seu gestor passou para você.</p>' +
+      '<form id="lf" novalidate><div class="field"><label for="em">E-mail</label><input class="inp" id="em" type="email" inputmode="email" autocomplete="username" placeholder="nome@seudominio.com.br" value="' + esc(S.loginEmail) + '"></div>' +
+      '<div class="field" style="margin-top:14px"><label for="pw">Senha</label><input class="inp" id="pw" type="password" autocomplete="current-password"></div>' +
+      '<div id="lmsg">' + (S.loginMsg ? '<div class="err" role="alert">' + esc(S.loginMsg) + '</div>' : '') + '</div>' +
+      '<button class="btn go" type="submit" id="lbtn">Entrar</button></form>' +
+      '<p class="fine">Esqueceu a senha? Peça ao seu gestor para definir uma nova.</p></div></div></div>';
+  }
+
+  /* ---------- roteador ---------- */
+  function render() {
+    var app = document.getElementById('app');
+    document.body.classList.remove('menu');
+    if (!S.booted) { app.innerHTML = vLoading(); return; }
+    var h = location.hash.replace(/^#/, '') || '/';
+    var p = h.split('/').filter(Boolean);
+    if (!S.user) {
+      if (S.loadError) { app.innerHTML = vLoadError(); return; }
+      if (p[0] !== 'login') { location.hash = '#/login'; return; }
+      app.innerHTML = vLogin(); return;
+    }
+    if (S.loadError) { app.innerHTML = vLoadError(); return; }
+    if (p[0] === 'login') { location.hash = '#/'; return; }
+    var html;
+    if (!p.length) html = vHome();
+    else if (p[0] === 'situacao') html = vSituacao(p[1]);
+    else if (p[0] === 'categoria') html = vCategoria(p[1]);
+    else if (p[0] === 'etapas') html = vEtapas();
+    else if (p[0] === 'etapa') html = vEtapa(p[1]);
+    else if (p[0] === 'biblioteca') html = vBiblioteca();
+    else if (p[0] === 'conta') html = vConta();
+    else if (p[0] === 'editar') html = vEditar(p[1]);
+    else html = vHome();
+    if (p[0] !== 'editar') S.draft = null;
+    app.innerHTML = html;
+    window.scrollTo(0, 0);
+    if (!p.length) bindSearch();
+    if (p[0] === 'situacao' && sit(p[1])) track(p[1]);
+  }
+  function track(id) {
+    S.counts[id] = count(id) + 1;
+    sb.from('consultas').insert({ situacao_id: id }).then(function () {}, function () {});
+  }
+
+  /* ---------- busca ---------- */
+  function bindSearch() {
+    var q = document.getElementById('q'); if (!q) return;
+    function run() {
+      S.q = q.value; S.act = 0;
+      var box = document.getElementById('results'), t = norm(q.value.trim());
+      if (!t) { box.innerHTML = ''; return; }
+      var hits = S.situacoes.filter(function (s) {
+        var blob = norm(s.titulo + ' ' + s.pergunta + ' ' + (s.caminhos || []).map(function (c) { return c.cliente + ' ' + c.nome; }).join(' '));
+        return t.split(/\s+/).every(function (w) { return blob.indexOf(w) > -1; });
+      });
+      box.innerHTML = '<div class="results" role="listbox">' + (hits.length ? hits.map(function (s, i) {
+        return '<button class="res ' + (i === 0 ? 'act' : '') + '" data-act="open" data-id="' + esc(s.id) + '"><span class="ico c' + (i % 4) + '">' + ic(s.icone) + '</span><span><b>' + esc(s.titulo) + '</b><small>' + esc(cat(s.categoria).nome) + ' · “' + esc(s.pergunta) + '”</small></span></button>';
+      }).join('') : '<div class="empty">Nada encontrado para “' + esc(q.value) + '”. Tente outra palavra, ou veja todas as situações.</div>') + '</div>';
+    }
+    q.addEventListener('input', run);
+    q.addEventListener('keydown', function (e) {
+      var items = document.querySelectorAll('#results .res'); if (!items.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.act = (S.act + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach(function (b, i) { b.classList.toggle('act', i === S.act); }); }
+      if (e.key === 'Enter') { e.preventDefault(); go('#/situacao/' + items[S.act].getAttribute('data-id')); }
+    });
+    if (S.q) run();
+  }
+
+  /* ---------- ações ---------- */
+  async function doLogin() {
+    if (S.busy) return;
+    var em = document.getElementById('em').value.trim(), pw = document.getElementById('pw').value;
+    S.loginEmail = em;
+    var msg = document.getElementById('lmsg'), btn = document.getElementById('lbtn');
+    function show(t) { msg.innerHTML = t ? '<div class="err" role="alert">' + esc(t) + '</div>' : ''; }
+    if (!/^\S+@\S+\.\S+$/.test(em)) { show('Digite o seu e-mail completo.'); return; }
+    if (!pw) { show('Digite a sua senha.'); return; }
+    S.busy = true; btn.disabled = true; btn.textContent = 'Entrando…'; show('');
+    try {
+      var r = await sb.auth.signInWithPassword({ email: em, password: pw });
+      if (r.error) throw r.error;
+      await loadAll();
+      S.loginMsg = ''; S.loadError = '';
+      S.busy = false;
+      if (location.hash === '#/login') location.hash = '#/'; else render();
+    } catch (err) {
+      S.busy = false;
+      if (err && err.perfil) { await sb.auth.signOut(); resetState(); show('Sua conta existe, mas ainda não foi preparada. Fale com o seu gestor.'); }
+      else show(friendly(err));
+      btn.disabled = false; btn.textContent = 'Entrar';
+    }
+  }
+  async function doLogout() {
+    try { await sb.auth.signOut(); } catch (e) {}
+    resetState(); S.loadError = ''; S.loginMsg = '';
+    if (location.hash !== '#/login') location.hash = '#/login'; else render();
+  }
+  async function doPassword() {
+    var a = document.getElementById('np').value, b = document.getElementById('np2').value, m = document.getElementById('pmsg');
+    function show(t, ok) { m.innerHTML = '<div class="' + (ok ? 'okmsg' : 'err') + '" role="alert">' + esc(t) + '</div>'; }
+    if (a.length < 8) { show('A senha precisa ter pelo menos 8 caracteres.'); return; }
+    if (a !== b) { show('As duas senhas não são iguais.'); return; }
+    var r = await sb.auth.updateUser({ password: a });
+    if (r.error) { show(friendly(r.error)); return; }
+    document.getElementById('np').value = ''; document.getElementById('np2').value = '';
+    show('Senha alterada.', true);
+  }
+  async function doPublish() {
+    if (S.busy) return;
+    var d = S.draft;
+    if (!d.titulo.trim()) { toast('Dê um título para a situação.'); return; }
+    if (!d.pergunta.trim()) { toast('Escreva a pergunta inicial.'); return; }
+    var isNew = d._for === 'novo', id = isNew ? slug(d.titulo) : d._for;
+    if (isNew && sit(id)) id += '-' + Date.now().toString(36);
+    var ordem = isNew ? S.situacoes.reduce(function (m, s) { return Math.max(m, s.ordem || 0); }, 0) + 1 : (sit(id).ordem || 0);
+    var row = { id: id, titulo: d.titulo.trim(), categoria: d.categoria, etapa: +d.etapa, icone: d.icone, pergunta: d.pergunta.trim(), evite: d.evite || '', caminhos: d.caminhos, materiais: d.materiais.filter(function (m) { return m.titulo.trim(); }), ordem: ordem };
+    S.busy = true;
+    try {
+      var r = await sb.from('situacoes').upsert(row).select();
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.length) throw new Error('row-level security');
+      var saved = r.data[0];
+      if (isNew) S.situacoes.push(saved); else S.situacoes = S.situacoes.map(function (s) { return s.id === id ? saved : s; });
+      S.situacoes.sort(function (a, b) { return (a.ordem - b.ordem) || a.titulo.localeCompare(b.titulo); });
+      S.draft = null; S.busy = false;
+      toast('Publicado. Os vendedores veem a mudança ao abrir ou atualizar a página.');
+      go('#/situacao/' + id);
+    } catch (err) { S.busy = false; toast(friendly(err)); }
+  }
+  async function doDelete() {
+    var id = S.draft._for;
+    if (!window.confirm('Excluir esta situação? A versão fica guardada no histórico, mas some do playbook.')) return;
+    try {
+      var r = await sb.from('situacoes').delete().eq('id', id).select();
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.length) throw new Error('row-level security');
+      S.situacoes = S.situacoes.filter(function (s) { return s.id !== id; });
+      S.draft = null; toast('Situação excluída.'); go('#/');
+    } catch (err) { toast(friendly(err)); }
+  }
+
+  /* ---------- eventos ---------- */
+  function setPath(o, path, v) { var k = path.split('.'), r = o; for (var i = 0; i < k.length - 1; i++) r = r[k[i]]; var last = k[k.length - 1]; r[last] = (last === 'etapa') ? +v : v; }
+  function syncPv() { var pv = document.getElementById('pv'); if (pv && S.draft) pv.innerHTML = previewHtml(S.draft); }
+  document.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k || !S.draft) return; setPath(S.draft, k, e.target.value); syncPv(); });
+  document.addEventListener('change', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k || !S.draft) return; setPath(S.draft, k, e.target.value); syncPv(); });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id === 'lf') { e.preventDefault(); doLogin(); }
+    else if (e.target.id === 'pf') { e.preventDefault(); doPassword(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.user) { e.preventDefault(); focusSearch(); }
+    if (e.key === 'Escape') document.body.classList.remove('menu');
+  });
+  function focusSearch() { if ((location.hash.replace(/^#/, '') || '/') !== '/') { location.hash = '#/'; setTimeout(function () { var q = document.getElementById('q'); if (q) q.focus(); }, 80); } else { var q = document.getElementById('q'); if (q) q.focus(); } document.body.classList.remove('menu'); }
+  function rerenderKeepScroll() { var y = window.scrollY; var d = S.draft; render(); S.draft = d; window.scrollTo(0, y); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
+    var a = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
+    if (a === 'toggle') { var id = b.getAttribute('data-id'); S.openSet[id] = !S.openSet[id]; b.closest('.acc').classList.toggle('open', !!S.openSet[id]); b.setAttribute('aria-expanded', S.openSet[id] ? 'true' : 'false'); }
+    else if (a === 'copy') { var t = b.getAttribute('data-t'); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Fala copiada'); }, function () { toast('Não consegui copiar. Selecione o texto e use Ctrl C.'); }); }
+    else if (a === 'mat') toast('Em breve este item abrirá o arquivo “' + b.getAttribute('data-t') + '”.');
+    else if (a === 'open') go('#/situacao/' + b.getAttribute('data-id'));
+    else if (a === 'open-menu') document.body.classList.add('menu');
+    else if (a === 'close-menu') document.body.classList.remove('menu');
+    else if (a === 'focus-search') focusSearch();
+    else if (a === 'logout') doLogout();
+    else if (a === 'retry') start();
+    else if (a === 'addpath') { S.draft.caminhos.push({ nome: 'Caminho ' + (S.draft.caminhos.length + 1), cliente: '', faca: '', fala: '' }); rerenderKeepScroll(); }
+    else if (a === 'rmpath') { if (S.draft.caminhos.length < 2) { toast('Mantenha pelo menos um caminho.'); return; } S.draft.caminhos.splice(i, 1); rerenderKeepScroll(); }
+    else if (a === 'mv') { var dd = +b.getAttribute('data-d'), c = S.draft.caminhos, j = i + dd; if (j < 0 || j >= c.length) return; var tmp = c[i]; c[i] = c[j]; c[j] = tmp; rerenderKeepScroll(); }
+    else if (a === 'addmat') { S.draft.materiais.push({ tipo: 'Modelo', titulo: '' }); rerenderKeepScroll(); }
+    else if (a === 'rmmat') { S.draft.materiais.splice(i, 1); rerenderKeepScroll(); }
+    else if (a === 'cancel') { var back = S.draft && S.draft._for !== 'novo' ? '#/situacao/' + S.draft._for : '#/'; S.draft = null; go(back); }
+    else if (a === 'publish') doPublish();
+    else if (a === 'del') doDelete();
+  });
+  window.addEventListener('hashchange', render);
+
+  /* ---------- início ---------- */
+  async function start() {
+    S.booted = false; S.loadError = ''; render();
+    try {
+      var ses = (await sb.auth.getSession()).data.session;
+      if (ses) await loadAll();
+    } catch (err) {
+      if (err && err.perfil) { await sb.auth.signOut(); resetState(); S.loginMsg = 'Sua conta existe, mas ainda não foi preparada. Fale com o seu gestor.'; }
+      else if (/failed to fetch|network|load failed/i.test(String(err && err.message))) { S.loadError = 'Sem conexão com o servidor. Confira a internet e tente de novo.'; }
+      else { S.loadError = 'O servidor não respondeu como esperado. Tente de novo em instantes.'; }
+    }
+    S.booted = true; render();
+  }
+  sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT' && S.user) { resetState(); setTimeout(render, 0); } });
+  start();
+})();
