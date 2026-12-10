@@ -72,7 +72,11 @@
     if (isEditor()) h += '<div class="modebar">' + ic('edit') + 'Modo edição · só editores</div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
       '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>' +
-      '<div class="grp">Situações</div>';
+      '';
+    var inPb = /^cat:|^etapas$/.test(active) || !!sub;
+    var pbOpen = S.pbOpen === undefined ? inPb : S.pbOpen;
+    h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
+      '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>';
     S.categorias.forEach(function (c) {
       var n = S.situacoes.filter(function (s) { return s.categoria === c.id; }).length;
       h += '<a class="nav ' + (active === 'cat:' + c.id ? 'on' : '') + '" href="#/categoria/' + esc(c.id) + '">' + ic(c.icone) + esc(c.nome) + '<span class="cnt">' + n + '</span></a>';
@@ -84,7 +88,8 @@
         h += '</div>';
       }
     });
-    h += '<div class="grp">Processo</div><a class="nav ' + (active === 'etapas' ? 'on' : '') + '" href="#/etapas">' + ic('route') + 'Etapas do funil</a>' +
+    h += '<a class="nav ' + (active === 'etapas' ? 'on' : '') + '" href="#/etapas">' + ic('route') + 'Etapas do funil</a></div>' +
+      '<a class="nav ' + (active === 'rotina' ? 'on' : '') + '" href="#/rotina">' + ic('clock') + 'Rotina</a>' +
       '<div class="grp">Biblioteca</div><a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/biblioteca">' + ic('clip') + 'Modelos e materiais</a>';
     if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
     h += '<div class="spacer"></div>' +
@@ -95,7 +100,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/', 'home', 'Início', active === 'home') + a('#/categoria/' + esc(first), 'chat', 'Situações', /^cat/.test(active)) + a('#/etapas', 'route', 'Etapas', active === 'etapas') + a('#/biblioteca', 'book', 'Biblioteca', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/', 'home', 'Início', active === 'home') + a('#/categoria/' + esc(first), 'book', 'Playbook', /^cat|^etapas$/.test(active)) + a('#/rotina', 'clock', 'Rotina', active === 'rotina') + a('#/biblioteca', 'book', 'Biblioteca', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -189,6 +194,10 @@
       (prev ? '<a class="mat" href="#/etapa/' + prev.n + '">' + ic('arrow') + 'Anterior: ' + esc(prev.nome) + '</a>' : '') +
       (next ? '<a class="mat" href="#/etapa/' + next.n + '">' + ic('arrow') + 'Próxima: ' + esc(next.nome) + '</a>' : '') + '</div></div></div></div>';
     return layout('etapas', null, inner);
+  }
+
+  function vRotina() {
+    return layout('rotina', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Rotina</h1><p class="sub">Em breve.</p></div>');
   }
 
   function vBiblioteca() {
@@ -296,6 +305,7 @@
     else if (p[0] === 'etapas') html = vEtapas();
     else if (p[0] === 'etapa') html = vEtapa(p[1]);
     else if (p[0] === 'biblioteca') html = vBiblioteca();
+    else if (p[0] === 'rotina') html = vRotina();
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
     else html = vHome();
@@ -426,6 +436,7 @@
     var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
     var a = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
     if (a === 'toggle') { var id = b.getAttribute('data-id'); S.openSet[id] = !S.openSet[id]; b.closest('.acc').classList.toggle('open', !!S.openSet[id]); b.setAttribute('aria-expanded', S.openSet[id] ? 'true' : 'false'); }
+    else if (a === 'toggle-pb') { var body = b.nextElementSibling; S.pbOpen = body.hasAttribute('hidden'); if (S.pbOpen) body.removeAttribute('hidden'); else body.setAttribute('hidden', ''); b.setAttribute('aria-expanded', S.pbOpen ? 'true' : 'false'); b.querySelector('.chev').classList.toggle('up', S.pbOpen); }
     else if (a === 'copy') { var t = b.getAttribute('data-t'); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Fala copiada'); }, function () { toast('Não consegui copiar. Selecione o texto e use Ctrl C.'); }); }
     else if (a === 'mat') toast('Em breve este item abrirá o arquivo “' + b.getAttribute('data-t') + '”.');
     else if (a === 'open') go('#/situacao/' + b.getAttribute('data-id'));
