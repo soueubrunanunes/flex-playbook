@@ -204,8 +204,8 @@
   /* ---------- calendário ---------- */
   var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   var DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
-  var CORES = ['lav', 'mint', 'sky', 'pink', 'primary'];
-  var CORES_NOME = { lav: 'Lavanda', mint: 'Menta', sky: 'Céu', pink: 'Rosa', primary: 'Roxo' };
+  var CORES = ['lav', 'primary', 'sky', 'teal', 'mint', 'lime', 'yellow', 'peach', 'coral', 'pink', 'lilac', 'gray'];
+  var CORES_NOME = { lav: 'Lavanda', primary: 'Roxo', sky: 'Céu', teal: 'Turquesa', mint: 'Menta', lime: 'Limão', yellow: 'Amarelo', peach: 'Pêssego', coral: 'Coral', pink: 'Rosa', lilac: 'Orquídea', gray: 'Cinza' };
   function isGestao() { return !!S.user && (S.user.papel === 'gestor' || S.user.papel === 'supervisor'); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }

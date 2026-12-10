@@ -234,7 +234,7 @@ create table if not exists public.eventos (
   data date not null,
   titulo text not null check (char_length(titulo) between 1 and 120),
   descricao text check (descricao is null or char_length(descricao) <= 1000),
-  cor text not null default 'lav' check (cor in ('lav','mint','sky','pink','primary')),
+  cor text not null default 'lav' check (cor in ('lav','primary','sky','teal','mint','lime','yellow','peach','coral','pink','lilac','gray')),
   criado_por uuid default auth.uid() references auth.users(id) on delete set null,
   criado_em timestamptz not null default now()
 );
