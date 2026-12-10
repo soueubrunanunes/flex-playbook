@@ -310,3 +310,5 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .wk tr.k-pr td{background:var(--lav);border-color:var(--lav)}.wk tr.k-pa td{background:#FAF9FE;color:var(--muted)}.wk tr.k-re td{background:var(--mint);border-color:var(--mint)}.wk tr.k-li td{background:var(--pink);border-color:var(--pink)}.wk tr.k-tr td{background:var(--sky);border-color:var(--sky)}
 .rnote{margin-top:14px;color:var(--muted);font-size:13.5px}.wk tr[class]{background:none;border:0}
 @media (max-width:700px){.row2{grid-template-columns:54px 1fr;gap:10px}.hr{font-size:13px}.days button{padding:8px 12px}}
+
+.bdlg{top:12vh;transform:translate(-50%,0);width:min(560px,calc(100vw - 32px))}.bdlg .results{margin-top:12px;max-height:60vh;overflow:auto}

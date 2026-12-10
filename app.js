@@ -111,7 +111,7 @@
   }
   function firstName() { return String(S.user.nome || '').split(' ')[0]; }
   function topbar(extra) {
-    return '<div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><span>Olá, <b>' + esc(firstName()) + '</b></span><span class="kbd hide-m">' + (extra || 'Ctrl K para buscar') + '</span></div>';
+    return '<div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><span>Olá, <b>' + esc(firstName()) + '</b></span><span></span></div>';
   }
 
   /* ---------- telas ---------- */
@@ -440,7 +440,9 @@
       app.innerHTML = vLogin(); return;
     }
     if (S.loadError) { app.innerHTML = vLoadError(); return; }
-    if (p[0] === 'login') { location.hash = '#/'; return; }
+    if (p[0] === 'login') { S.first = false; location.hash = '#/calendario'; return; }
+    if (!p.length && S.first !== false) { S.first = false; location.hash = '#/calendario'; return; }
+    S.first = false;
     var html;
     if (!p.length) html = vHome();
     else if (p[0] === 'situacao') html = vSituacao(p[1]);
@@ -504,7 +506,7 @@
       await loadAll();
       S.loginMsg = ''; S.loadError = '';
       S.busy = false;
-      if (location.hash === '#/login') location.hash = '#/'; else render();
+      if (location.hash === '#/login') location.hash = '#/calendario'; else render();
     } catch (err) {
       S.busy = false;
       if (err && err.perfil) { await sb.auth.signOut(); resetState(); show('Sua conta existe, mas ainda não foi preparada. Fale com o seu gestor.'); }
@@ -574,7 +576,36 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.user) { e.preventDefault(); focusSearch(); }
     if (e.key === 'Escape') document.body.classList.remove('menu');
   });
-  function focusSearch() { if ((location.hash.replace(/^#/, '') || '/') !== '/') { location.hash = '#/'; setTimeout(function () { var q = document.getElementById('q'); if (q) q.focus(); }, 80); } else { var q = document.getElementById('q'); if (q) q.focus(); } document.body.classList.remove('menu'); }
+  function focusSearch() { document.body.classList.remove('menu'); abrirBusca(); }
+  function abrirBusca() {
+    fecharBusca();
+    var w = document.createElement('div'); w.id = 'busca';
+    w.innerHTML = '<div class="mscrim" data-act="busca-fechar"></div><div class="mdlg bdlg" role="dialog" aria-modal="true" aria-label="Buscar situação"><label class="search">' + ic('search') + '<input id="bq" type="search" autocomplete="off" placeholder="Digite o que o cliente disse…" aria-label="Buscar situação"></label><div id="bres"></div></div>';
+    document.body.appendChild(w);
+    var q = document.getElementById('bq'); S.bact = 0; q.focus();
+    function run() {
+      var t = norm(q.value.trim()), box = document.getElementById('bres');
+      if (!t) { box.innerHTML = '<p class="sub" style="margin:12px 4px 0">Escreva uma palavra, por exemplo “caro” ou “fornecedor”.</p>'; return; }
+      var hits = S.situacoes.filter(function (x) {
+        var blob = norm(x.titulo + ' ' + x.pergunta + ' ' + (x.caminhos || []).map(function (c) { return c.cliente + ' ' + c.nome; }).join(' '));
+        return t.split(/\s+/).every(function (wd) { return blob.indexOf(wd) > -1; });
+      });
+      S.bact = 0;
+      box.innerHTML = '<div class="results" role="listbox">' + (hits.length ? hits.map(function (x, i) {
+        return '<button class="res ' + (i === 0 ? 'act' : '') + '" data-act="busca-abrir" data-id="' + esc(x.id) + '"><span class="ico c' + (i % 4) + '">' + ic(x.icone) + '</span><span><b>' + esc(x.titulo) + '</b><small>' + esc(cat(x.categoria).nome) + '</small></span></button>';
+      }).join('') : '<div class="empty">Nada encontrado para “' + esc(q.value) + '”. Tente outra palavra.</div>') + '</div>';
+    }
+    run();
+    q.addEventListener('input', run);
+    q.addEventListener('keydown', function (e) {
+      var items = document.querySelectorAll('#bres .res');
+      if (e.key === 'Escape') { fecharBusca(); return; }
+      if (!items.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.bact = (S.bact + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach(function (b, i) { b.classList.toggle('act', i === S.bact); }); }
+      if (e.key === 'Enter') { e.preventDefault(); var id = items[S.bact].getAttribute('data-id'); fecharBusca(); go('#/situacao/' + id); }
+    });
+  }
+  function fecharBusca() { var w = document.getElementById('busca'); if (w) w.parentNode.removeChild(w); }
   function rerenderKeepScroll() { var y = window.scrollY; var d = S.draft; render(); S.draft = d; window.scrollTo(0, y); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
@@ -599,6 +630,8 @@
     else if (a === 'open-menu') document.body.classList.add('menu');
     else if (a === 'close-menu') document.body.classList.remove('menu');
     else if (a === 'focus-search') focusSearch();
+    else if (a === 'busca-fechar') fecharBusca();
+    else if (a === 'busca-abrir') { var bid = b.getAttribute('data-id'); fecharBusca(); go('#/situacao/' + bid); }
     else if (a === 'logout') doLogout();
     else if (a === 'retry') start();
     else if (a === 'addpath') { S.draft.caminhos.push({ nome: 'Caminho ' + (S.draft.caminhos.length + 1), cliente: '', faca: '', fala: '' }); rerenderKeepScroll(); }
