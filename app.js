@@ -68,7 +68,7 @@
   /* ---------- peças ---------- */
   function sidebar(active, sub) {
     var h = '<aside class="sb" aria-label="Menu">' +
-      '<div class="brand"><div class="logo" title="' + esc(S.user.nome) + '">' + esc((S.user.nome || S.user.email || '?').trim().charAt(0).toUpperCase()) + '</div><div><b>Flex</b><span>Portal Flex</span></div></div>';
+      '<div class="brand brandB"><img class="brandlogo" src="logo-flex.png" alt="Flex Soluções"><div class="brandrow"><div class="logo" title="' + esc(S.user.nome) + '">' + esc((S.user.nome || S.user.email || '?').trim().charAt(0).toUpperCase()) + '</div><span>Portal Flex</span></div></div>';
     if (isEditor()) h += '<div class="modebar">' + ic('edit') + 'Modo edição · só editores</div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
       '<a class="nav ' + (active === 'cal' ? 'on' : '') + '" href="#/calendario">' + ic('cal') + 'Calendário</a>';
