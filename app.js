@@ -74,6 +74,7 @@
       '<a class="nav ' + (active === 'cal' ? 'on' : '') + '" href="#/calendario">' + ic('cal') + 'Calendário</a>';
     var inPb = /^cat:|^etapas$|^home$/.test(active) || !!sub;
     var pbOpen = S.pbOpen === undefined ? inPb : S.pbOpen;
+    var rotOpen = S.rotOpen === undefined ? /^rot:/.test(active) : S.rotOpen;
     h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
       '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>' +
       '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>';
@@ -89,7 +90,10 @@
       }
     });
     h += '<a class="nav ' + (active === 'etapas' ? 'on' : '') + '" href="#/etapas">' + ic('route') + 'Etapas do funil</a></div>' +
-      '<a class="nav ' + (active === 'rotina' ? 'on' : '') + '" href="#/rotina">' + ic('clock') + 'Rotina</a>' +
+      '<button class="nav pbtn" data-act="toggle-rot" aria-expanded="' + (rotOpen ? 'true' : 'false') + '">' + ic('clock') + 'Rotina<span class="chev ' + (rotOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
+      '<div class="pbbody" ' + (rotOpen ? '' : 'hidden') + '>' +
+      '<a class="nav ' + (active === 'rot:g' ? 'on' : '') + '" href="#/rotina/gestao">' + ic('brief') + 'Gestão</a>' +
+      '<a class="nav ' + (active === 'rot:f' ? 'on' : '') + '" href="#/rotina/forca">' + ic('chat') + 'Força de vendas</a></div>' +
       '<div class="grp">Biblioteca</div><a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/biblioteca">' + ic('clip') + 'Modelos e materiais</a>';
     if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
     h += '<div class="spacer"></div>' +
@@ -100,7 +104,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^etapas$|^home$/.test(active)) + a('#/rotina', 'clock', 'Rotina', active === 'rotina') + a('#/biblioteca', 'book', 'Biblioteca', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/biblioteca', 'clip', 'Biblioteca', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -275,8 +279,68 @@
     S.cal.modal = null; toast('Item excluído.'); calLoad(true); rerenderKeepScroll();
   }
 
-  function vRotina() {
-    return layout('rotina', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Rotina</h1><p class="sub">Em breve.</p></div>');
+  /* ---------- rotina ---------- */
+  var DSEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
+  var ROT_MANHA = [['Check-in', 'Treinamento · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check point', 'Treinamentos · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check out', 'Treinamentos · Bitrix']];
+  function rotConsultor(d) {
+    return [
+      { h: '09:00', f: '09:40', t: ROT_MANHA[d][0], p: ROT_MANHA[d][1], k: 'tr' },
+      { h: '09:40', f: '09:50', t: 'Pausa', k: 'pa' },
+      { h: '10:00', f: '12:00', t: 'Prospecção', k: 'pr' },
+      { h: '12:00', f: '15:40', t: 'Renovações', p: 'Conforme material liberado e seguindo a cadência do dia.', k: 're' },
+      { zer: true, h: '15:30', f: '16:00' },
+      { h: '15:40', f: '15:50', t: 'Pausa', k: 'pa' },
+      { h: '16:00', f: '17:00', t: 'Prospecção', k: 'pr' },
+      { h: '17:00', f: '18:00', t: 'Recém-abertas 1:1 | Ligação', k: 'li' }
+    ];
+  }
+  var ROT_GESTAO = [
+    { h: '09:00', f: '09:50', t: 'Check-in e treinamento', p: 'Alinhar os objetivos do dia, apresentar resultados, reforçar estratégias e realizar treinamentos com a equipe.', k: 'tr' },
+    { h: '10:00', f: '12:00', t: 'Prospecção', p: 'Monitorar a Callix, acompanhar as abordagens e sentar ao lado dos consultores que ainda não realizaram vendas, identificando dificuldades e corrigindo abordagens.', k: 'pr' },
+    { h: '12:00', f: '16:00', t: 'Renovações', p: 'Acompanhar a execução das cadências, garantir os contatos no primeiro dia, ligações no segundo dia e proposta no terceiro dia, verificar se as propostas estão sendo enviadas aos clientes que não responderam nas cadências anteriores.', k: 're' },
+    { zer: true, h: '15:30', f: '16:00' },
+    { h: '16:00', f: '17:00', t: 'Prospecção', p: 'Retomar o acompanhamento da Callix, identificar oportunidades e dar atenção individual aos consultores que ainda não venderam.', k: 'pr' },
+    { h: '17:00', f: '18:00', t: 'Ligações 1:1', p: 'Acompanhar as ligações | Feedbacks se necessário!', k: 'li' }
+  ];
+  function mins(hm) { var x = hm.split(':'); return +x[0] * 60 + +x[1]; }
+  function rotBlocos(lista, agora) {
+    return '<div class="tl">' + lista.map(function (b) {
+      var on = agora !== null && agora >= mins(b.h) && agora < mins(b.f), tag = on ? '<span class="agora">● Agora</span>' : '';
+      if (b.zer) return '<div class="row2"><div class="hr"></div><div class="zer">' + ic('clock') + 'Todos os dias, 15:30 às 16:00 · Reunião dos zerados' + (on ? '<span class="agora2">● Agora</span>' : '') + '</div></div>';
+      if (b.k === 'pa') return '<div class="row2"><div class="hr" style="padding-top:9px">' + b.h + '</div><div class="blk k-pa pausa' + (on ? ' now' : '') + '">' + tag + '<b>Pausa</b></div></div>';
+      return '<div class="row2"><div class="hr">' + b.h + '<small>' + b.f + '</small></div><div class="blk k-' + b.k + (on ? ' now' : '') + '">' + tag + '<b>' + esc(b.t) + '</b>' + (b.p ? '<p>' + esc(b.p) + '</p>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function rotSemana() {
+    var base = rotConsultor(0).filter(function (b) { return !b.zer; });
+    var h = '<div class="wk"><table><thead><tr><th>Horário</th>' + DSEM.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>';
+    base.forEach(function (b, i) {
+      h += '<tr class="k-' + b.k + '"><th>' + b.h + '–' + b.f + '</th>';
+      for (var d = 0; d < 5; d++) {
+        var x = rotConsultor(d).filter(function (y) { return !y.zer; })[i];
+        h += '<td>' + esc(x.t) + (x.p && i !== 3 ? '<small>' + esc(x.p) + '</small>' : '') + '</td>';
+      }
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div><p class="rnote">Todos os dias, 15:30 às 16:00 · Reunião dos zerados. Renovações: conforme material liberado e seguindo a cadência do dia.</p>';
+  }
+  function vRotina(qual) {
+    if (qual !== 'gestao' && qual !== 'forca') { go('#/rotina/forca'); return ''; }
+    var now = new Date(), dow = now.getDay(), hoje = dow >= 1 && dow <= 5 ? dow - 1 : -1, agoraMin = now.getHours() * 60 + now.getMinutes();
+    if (S.rotDia === undefined) S.rotDia = hoje >= 0 ? hoje : 0;
+    var inner;
+    if (qual === 'gestao') {
+      inner = '<div class="crumb" style="margin-top:14px">Rotina › <b>Gestão</b></div><h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Gestão</h1><p class="sub">O dia do supervisor, hora a hora.</p>' + rotBlocos(ROT_GESTAO, hoje >= 0 ? agoraMin : null);
+    } else {
+      var modo = S.rotModo || 'dia';
+      inner = '<div class="crumb" style="margin-top:14px">Rotina › <b>Força de vendas</b></div><h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Força de vendas</h1><p class="sub">O dia do consultor, hora a hora. Escolha o dia da semana.</p>' +
+        '<div class="seg"><button class="' + (modo === 'dia' ? 'on' : '') + '" data-act="rot-modo" data-m="dia">Dia</button><button class="' + (modo === 'semana' ? 'on' : '') + '" data-act="rot-modo" data-m="semana">Semana inteira</button></div>';
+      if (modo === 'dia') {
+        inner += '<div class="days">' + DSEM.map(function (d, i) { return '<button class="' + (S.rotDia === i ? 'on' : '') + '" data-act="rot-dia" data-i="' + i + '">' + d + '<small>' + (i === hoje ? 'Hoje' : esc(ROT_MANHA[i][0].split(' ')[0] === 'Treinamentos' ? 'Treinamentos' : ROT_MANHA[i][0])) + '</small></button>'; }).join('') + '</div>' +
+          rotBlocos(rotConsultor(S.rotDia), S.rotDia === hoje ? agoraMin : null);
+      } else inner += rotSemana();
+    }
+    return layout(qual === 'gestao' ? 'rot:g' : 'rot:f', null, '<div class="view">' + topbar() + inner + '</div>');
   }
 
   function vBiblioteca() {
@@ -384,7 +448,7 @@
     else if (p[0] === 'etapas') html = vEtapas();
     else if (p[0] === 'etapa') html = vEtapa(p[1]);
     else if (p[0] === 'biblioteca') html = vBiblioteca();
-    else if (p[0] === 'rotina') html = vRotina();
+    else if (p[0] === 'rotina') html = vRotina(p[1]);
     else if (p[0] === 'calendario') html = vCalendario();
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
@@ -526,6 +590,9 @@
     else if (a === 'cal-cor') { S.cal.modal.cor = b.getAttribute('data-c'); [].forEach.call(document.querySelectorAll('.cor'), function (x) { x.classList.toggle('on', x === b); }); }
     else if (a === 'cal-save') calSave();
     else if (a === 'cal-del') calDelete();
+    else if (a === 'toggle-rot') { var rb = b.nextElementSibling; S.rotOpen = rb.hasAttribute('hidden'); if (S.rotOpen) rb.removeAttribute('hidden'); else rb.setAttribute('hidden', ''); b.setAttribute('aria-expanded', S.rotOpen ? 'true' : 'false'); b.querySelector('.chev').classList.toggle('up', S.rotOpen); }
+    else if (a === 'rot-dia') { S.rotDia = i; rerenderKeepScroll(); }
+    else if (a === 'rot-modo') { S.rotModo = b.getAttribute('data-m'); rerenderKeepScroll(); }
     else if (a === 'copy') { var t = b.getAttribute('data-t'); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Fala copiada'); }, function () { toast('Não consegui copiar. Selecione o texto e use Ctrl C.'); }); }
     else if (a === 'mat') toast('Em breve este item abrirá o arquivo “' + b.getAttribute('data-t') + '”.');
     else if (a === 'open') go('#/situacao/' + b.getAttribute('data-id'));
