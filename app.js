@@ -19,6 +19,10 @@
   function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
   function slug(t) { return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'situacao'; }
   function isEditor() { return S.user && S.user.papel === 'gestor'; }
+  function papelLabel(editorTxt) {
+    if (isEditor()) return editorTxt || 'Editor';
+    return S.user && S.user.papel === 'supervisor' ? 'Supervisor' : 'Vendedor';
+  }
   function sit(id) { return S.situacoes.filter(function (s) { return s.id === id; })[0]; }
   function cat(id) { return S.categorias.filter(function (c) { return c.id === id; })[0] || { id: id, nome: id, icone: 'chat' }; }
   function etapa(n) { return S.etapas.filter(function (e) { return e.n === +n; })[0]; }
@@ -65,7 +69,7 @@
   function sidebar(active, sub) {
     var h = '<aside class="sb" aria-label="Menu">' +
       '<div class="brand"><div class="logo">F</div><div><b>Flex</b><span>Playbook de Vendas</span></div></div>';
-    if (isEditor()) h += '<div class="modebar">' + ic('edit') + 'Modo edição · só gestores</div>';
+    if (isEditor()) h += '<div class="modebar">' + ic('edit') + 'Modo edição · só editores</div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
       '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>' +
       '<div class="grp">Situações</div>';
@@ -84,7 +88,7 @@
       '<div class="grp">Biblioteca</div><a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/biblioteca">' + ic('clip') + 'Modelos e materiais</a>';
     if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
     h += '<div class="spacer"></div>' +
-      '<div class="user"><a href="#/conta" title="Minha conta"><div class="avatar" style="' + (isEditor() ? 'background:var(--mint)' : '') + '">' + esc((S.user.nome || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(S.user.nome) + '</b><span>' + (isEditor() ? 'Gestor · editor' : 'Vendedor') + '</span></div></a><button class="out" data-act="logout">Sair</button></div>' +
+      '<div class="user"><a href="#/conta" title="Minha conta"><div class="avatar" style="' + (isEditor() ? 'background:var(--mint)' : '') + '">' + esc((S.user.nome || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(S.user.nome) + '</b><span>' + papelLabel('Editor') + '</span></div></a><button class="out" data-act="logout">Sair</button></div>' +
       '</aside>';
     return h;
   }
@@ -196,7 +200,7 @@
 
   function vConta() {
     var inner = '<div class="view">' + topbar('') + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Minha conta</h1>' +
-      '<div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Seus dados</span><p style="margin-top:8px;font-size:17px"><b>' + esc(S.user.nome) + '</b><br><span class="sub" style="font-size:15px">' + esc(S.user.email) + ' · ' + (isEditor() ? 'Gestor' : 'Vendedor') + '</span></p></div>' +
+      '<div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Seus dados</span><p style="margin-top:8px;font-size:17px"><b>' + esc(S.user.nome) + '</b><br><span class="sub" style="font-size:15px">' + esc(S.user.email) + ' · ' + papelLabel('Editor') + '</span></p></div>' +
       '<form id="pf" class="box" style="margin-top:18px;max-width:560px" novalidate><span class="lbl">Trocar a senha</span>' +
       '<div class="field" style="margin-top:12px"><label for="np">Nova senha (mínimo 8 caracteres)</label><input class="inp" id="np" type="password" autocomplete="new-password"></div>' +
       '<div class="field" style="margin-top:12px"><label for="np2">Repita a nova senha</label><input class="inp" id="np2" type="password" autocomplete="new-password"></div>' +
@@ -205,7 +209,7 @@
     return layout('conta', null, inner);
   }
 
-  /* ---------- edição (gestor) ---------- */
+  /* ---------- edição (editor) ---------- */
   function blankSit() { return { id: '', titulo: '', categoria: (S.categorias[0] || {}).id || '', etapa: (S.etapas[0] || {}).n || 1, icone: 'chat', pergunta: '', caminhos: [{ nome: 'Caminho 1', cliente: '', faca: '', fala: '' }], evite: '', materiais: [] }; }
   function previewHtml(d) {
     return '<div class="pv"><div class="t"><span class="ico">' + ic(d.icone) + '</span>' + esc(d.titulo || 'Sem título') + '</div>' +
@@ -215,7 +219,7 @@
   }
   function opts(list, cur, v, t) { return list.map(function (x) { return '<option value="' + esc(v(x)) + '" ' + (String(v(x)) === String(cur) ? 'selected' : '') + '>' + esc(t(x)) + '</option>'; }).join(''); }
   function vEditar(id) {
-    if (!isEditor()) return layout('', null, '<div class="view">' + topbar() + '<h1 class="big">Só gestores editam</h1><p class="sub">Peça acesso de gestor para alterar o conteúdo.</p><a class="btn" href="#/">Voltar</a></div>');
+    if (!isEditor()) return layout('', null, '<div class="view">' + topbar() + '<h1 class="big">Só editores editam</h1><p class="sub">Peça acesso de editor para alterar o conteúdo.</p><a class="btn" href="#/">Voltar</a></div>');
     var isNew = id === 'novo';
     if (!isNew && !sit(id)) return vSituacao(id);
     if (!S.draft || S.draft._for !== id) {
