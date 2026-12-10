@@ -314,3 +314,5 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .bdlg{top:12vh;transform:translate(-50%,0);width:min(560px,calc(100vw - 32px))}.bdlg .results{margin-top:12px;max-height:60vh;overflow:auto}
 
 .brandB{flex-direction:column;align-items:flex-start;gap:8px}.brandlogo{height:46px;width:auto;display:block}.brandrow{display:flex;align-items:center;gap:10px}.brandrow .logo{width:30px;height:30px;font-size:15px}.brandrow span{font-weight:700;color:var(--muted);font-size:14px}
+
+.cd.we{background:transparent;border-style:dashed}.cd.we .dn{color:#B2AFD0}.cd.today.we{border:2px solid var(--primary-d);background:var(--surface)}.cd.today.we .dn{color:var(--ink)}

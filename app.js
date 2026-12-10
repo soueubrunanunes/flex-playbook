@@ -251,7 +251,7 @@
     var cells = '';
     for (var i = 0; i < r.weeks * 7; i++) {
       var d = new Date(r.start.getFullYear(), r.start.getMonth(), r.start.getDate() + i), k = ymd(d), fora = d.getMonth() !== c.m;
-      cells += '<div class="cd' + (fora ? ' out' : '') + (k === hoje ? ' today' : '') + (gest ? ' can' : '') + '"' + (gest ? ' data-act="cal-day" data-d="' + k + '"' : '') + '><span class="dn">' + d.getDate() + '</span>' +
+      cells += '<div class="cd' + (fora ? ' out' : '') + (d.getDay() === 0 || d.getDay() === 6 ? ' we' : '') + (k === hoje ? ' today' : '') + (gest ? ' can' : '') + '"' + (gest ? ' data-act="cal-day" data-d="' + k + '"' : '') + '><span class="dn">' + d.getDate() + '</span>' +
         (by[k] || []).map(function (e) { return '<button class="ev ev-' + esc(e.cor) + '" data-act="cal-ev" data-id="' + esc(e.id) + '" title="' + esc(e.titulo) + '">' + esc(e.titulo) + '</button>'; }).join('') + '</div>';
     }
     var inner = '<div class="view">' + topbar() +
