@@ -318,3 +318,5 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .cd.we{background:transparent;border-style:dashed}.cd.we .dn{color:#B2AFD0}.cd.today.we{border:2px solid var(--primary-d);background:var(--surface)}.cd.today.we .dn{color:var(--ink)}
 
 .ev-teal{background:#BDE8E8}.ev-lime{background:#DDEFB8}.ev-yellow{background:#F8EBB5}.ev-peach{background:#FBDCC4}.ev-coral{background:#F7C9C9}.ev-lilac{background:#E6C9F2}.ev-gray{background:#E2E0EC}.cores{flex-wrap:wrap}
+
+.brandlogo{align-self:center}
