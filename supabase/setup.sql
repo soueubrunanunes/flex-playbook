@@ -222,3 +222,31 @@ insert into public.situacoes (id, titulo, categoria, etapa, icone, pergunta, evi
   ('concorrente-na-mesa', 'Concorrente na mesa', 'concorrentes', 4, 'shield', 'O que você mais gostou na proposta deles?', 'Criticar o concorrente pelo nome.', $j$[{"nome": "Preço", "cliente": "Eles são mais baratos.", "faca": "Compare o que está incluído, sem desmerecer o outro.", "fala": "Posso te mostrar lado a lado o que cada proposta inclui?"}, {"nome": "Funcionalidade", "cliente": "Eles têm um recurso que vocês não têm.", "faca": "Entenda se o recurso resolve um problema real dele.", "fala": "Como você usaria esse recurso no dia a dia?"}]$j$::jsonb, $j$[{"tipo": "Tabela", "titulo": "Comparativo com concorrentes"}]$j$::jsonb, 4),
   ('nao-e-prioridade', 'Não é prioridade agora', 'objecoes', 3, 'clock', 'O que está ocupando o primeiro lugar da lista de vocês hoje?', 'Insistir em urgência que o cliente não sente.', $j$[{"nome": "Outra prioridade", "cliente": "Estamos focados em outra coisa.", "faca": "Ligue a sua solução à prioridade dele, se houver relação.", "fala": "Como isso que vocês estão priorizando se conecta com o que conversamos?"}, {"nome": "Sem impacto percebido", "cliente": "Não está doendo tanto.", "faca": "Volte ao impacto do problema e peça para ele estimar o custo.", "fala": "Se nada mudar nos próximos seis meses, o que acontece?"}]$j$::jsonb, $j$[]$j$::jsonb, 5)
 on conflict (id) do nothing;
+
+-- ---------- Calendário (editores e supervisores lançam; vendedores só veem) ----------
+create or replace function public.eh_gestao()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and papel in ('gestor','supervisor'));
+$$;
+
+create table if not exists public.eventos (
+  id uuid primary key default gen_random_uuid(),
+  data date not null,
+  titulo text not null check (char_length(titulo) between 1 and 120),
+  descricao text check (descricao is null or char_length(descricao) <= 1000),
+  cor text not null default 'lav' check (cor in ('lav','mint','sky','pink','primary')),
+  criado_por uuid default auth.uid() references auth.users(id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists eventos_data_idx on public.eventos (data);
+alter table public.eventos enable row level security;
+drop policy if exists eventos_ver on public.eventos;
+drop policy if exists eventos_inserir on public.eventos;
+drop policy if exists eventos_alterar on public.eventos;
+drop policy if exists eventos_apagar on public.eventos;
+create policy eventos_ver on public.eventos for select to authenticated using (true);
+create policy eventos_inserir on public.eventos for insert to authenticated with check (public.eh_gestao());
+create policy eventos_alterar on public.eventos for update to authenticated using (public.eh_gestao()) with check (public.eh_gestao());
+create policy eventos_apagar on public.eventos for delete to authenticated using (public.eh_gestao());
+grant select, insert, update, delete on public.eventos to authenticated;
+grant execute on function public.eh_gestao() to authenticated;

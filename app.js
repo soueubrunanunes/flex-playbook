@@ -16,7 +16,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
+  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book', 'cal']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
   function slug(t) { return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'situacao'; }
   function isEditor() { return S.user && S.user.papel === 'gestor'; }
   function papelLabel(editorTxt) {
@@ -71,12 +71,12 @@
       '<div class="brand"><div class="logo">F</div><div><b>Flex</b><span>Playbook de Vendas</span></div></div>';
     if (isEditor()) h += '<div class="modebar">' + ic('edit') + 'Modo edição · só editores</div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
-      '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>' +
-      '';
-    var inPb = /^cat:|^etapas$/.test(active) || !!sub;
+      '<a class="nav ' + (active === 'cal' ? 'on' : '') + '" href="#/calendario">' + ic('cal') + 'Calendário</a>';
+    var inPb = /^cat:|^etapas$|^home$/.test(active) || !!sub;
     var pbOpen = S.pbOpen === undefined ? inPb : S.pbOpen;
     h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
-      '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>';
+      '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>' +
+      '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>';
     S.categorias.forEach(function (c) {
       var n = S.situacoes.filter(function (s) { return s.categoria === c.id; }).length;
       h += '<a class="nav ' + (active === 'cat:' + c.id ? 'on' : '') + '" href="#/categoria/' + esc(c.id) + '">' + ic(c.icone) + esc(c.nome) + '<span class="cnt">' + n + '</span></a>';
@@ -100,7 +100,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/', 'home', 'Início', active === 'home') + a('#/categoria/' + esc(first), 'book', 'Playbook', /^cat|^etapas$/.test(active)) + a('#/rotina', 'clock', 'Rotina', active === 'rotina') + a('#/biblioteca', 'book', 'Biblioteca', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^etapas$|^home$/.test(active)) + a('#/rotina', 'clock', 'Rotina', active === 'rotina') + a('#/biblioteca', 'book', 'Biblioteca', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -194,6 +194,85 @@
       (prev ? '<a class="mat" href="#/etapa/' + prev.n + '">' + ic('arrow') + 'Anterior: ' + esc(prev.nome) + '</a>' : '') +
       (next ? '<a class="mat" href="#/etapa/' + next.n + '">' + ic('arrow') + 'Próxima: ' + esc(next.nome) + '</a>' : '') + '</div></div></div></div>';
     return layout('etapas', null, inner);
+  }
+
+
+  /* ---------- calendário ---------- */
+  var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
+  var CORES = ['lav', 'mint', 'sky', 'pink', 'primary'];
+  var CORES_NOME = { lav: 'Lavanda', mint: 'Menta', sky: 'Céu', pink: 'Rosa', primary: 'Roxo' };
+  function isGestao() { return !!S.user && (S.user.papel === 'gestor' || S.user.papel === 'supervisor'); }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function calInit() { if (!S.cal) { var t = new Date(); S.cal = { y: t.getFullYear(), m: t.getMonth(), eventos: [], key: '', err: '', modal: null }; } return S.cal; }
+  function calRange() {
+    var c = S.cal, first = new Date(c.y, c.m, 1), start = new Date(c.y, c.m, 1 - first.getDay());
+    var last = new Date(c.y, c.m + 1, 0), weeks = Math.ceil((first.getDay() + last.getDate()) / 7);
+    var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + weeks * 7 - 1);
+    return { start: start, end: end, weeks: weeks };
+  }
+  function calLoad(force) {
+    var c = S.cal, r = calRange(), key = ymd(r.start) + '_' + ymd(r.end);
+    if (!force && c.key === key) return;
+    c.key = key; c.err = '';
+    sb.from('eventos').select('*').gte('data', ymd(r.start)).lte('data', ymd(r.end)).order('data').order('criado_em').then(function (res) {
+      if (c.key !== key) return;
+      if (res.error) { c.err = 'Não consegui carregar o calendário. Tente de novo.'; c.key = ''; }
+      else c.eventos = res.data || [];
+      if (location.hash === '#/calendario') rerenderKeepScroll();
+    });
+  }
+  function calModalHtml() {
+    var m = S.cal.modal; if (!m) return '';
+    var ro = m.readonly, d = new Date(m.data + 'T12:00:00');
+    var titleTxt = d.getDate() + ' de ' + MESES[d.getMonth()].toLowerCase() + ' de ' + d.getFullYear();
+    var h = '<div class="mscrim" data-act="cal-close"></div><div class="mdlg" role="dialog" aria-modal="true" aria-label="Evento do calendário"><div class="mhead"><b>' + esc(titleTxt) + '</b><button class="mx" data-act="cal-close" aria-label="Fechar">×</button></div>';
+    if (ro) {
+      h += '<div class="evview"><span class="evdot ev-' + esc(m.cor) + '"></span><h3>' + esc(m.titulo) + '</h3></div>' + (m.descricao ? '<p class="sub" style="white-space:pre-wrap;margin-top:10px">' + esc(m.descricao) + '</p>' : '') +
+        '<div class="mfoot"><button class="btn sec" data-act="cal-close">Fechar</button></div></div>';
+      return h;
+    }
+    h += '<div class="field"><label for="evt">O que acontece</label><input class="inp" id="evt" maxlength="120" value="' + esc(m.titulo) + '" placeholder="Ex.: Reunião de time"></div>' +
+      '<div class="field" style="margin-top:12px"><label for="evd">Detalhes (opcional)</label><textarea class="inp" id="evd" rows="3" maxlength="1000">' + esc(m.descricao || '') + '</textarea></div>' +
+      '<div class="field" style="margin-top:12px"><label>Cor</label><div class="cores">' + CORES.map(function (k) { return '<button type="button" class="cor ev-' + k + (m.cor === k ? ' on' : '') + '" data-act="cal-cor" data-c="' + k + '" title="' + CORES_NOME[k] + '" aria-label="' + CORES_NOME[k] + '"></button>'; }).join('') + '</div></div>' +
+      '<div class="mfoot">' + (m.id ? '<button class="btn ghost" data-act="cal-del">' + ic('trash') + 'Excluir</button>' : '') + '<span style="flex:1"></span><button class="btn sec" data-act="cal-close">Cancelar</button><button class="btn" data-act="cal-save">Salvar</button></div></div>';
+    return h;
+  }
+  function vCalendario() {
+    var c = calInit(), r = calRange(), hoje = ymd(new Date()), gest = isGestao();
+    calLoad(false);
+    var by = {};
+    c.eventos.forEach(function (e) { (by[e.data] = by[e.data] || []).push(e); });
+    var cells = '';
+    for (var i = 0; i < r.weeks * 7; i++) {
+      var d = new Date(r.start.getFullYear(), r.start.getMonth(), r.start.getDate() + i), k = ymd(d), fora = d.getMonth() !== c.m;
+      cells += '<div class="cd' + (fora ? ' out' : '') + (k === hoje ? ' today' : '') + (gest ? ' can' : '') + '"' + (gest ? ' data-act="cal-day" data-d="' + k + '"' : '') + '><span class="dn">' + d.getDate() + '</span>' +
+        (by[k] || []).map(function (e) { return '<button class="ev ev-' + esc(e.cor) + '" data-act="cal-ev" data-id="' + esc(e.id) + '" title="' + esc(e.titulo) + '">' + esc(e.titulo) + '</button>'; }).join('') + '</div>';
+    }
+    var inner = '<div class="view">' + topbar() +
+      '<div class="calhead"><h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">' + MESES[c.m] + ' <span class="yr">' + c.y + '</span></h1>' +
+      '<div class="calnav"><button class="btn ghost sm" data-act="cal-prev" aria-label="Mês anterior">‹</button><button class="btn ghost sm" data-act="cal-today">Hoje</button><button class="btn ghost sm" data-act="cal-next" aria-label="Próximo mês">›</button></div></div>' +
+      '<p class="sub">' + (gest ? 'Clique em um dia para adicionar algo, ou em um item para editar.' : 'Rotina e avisos lançados pela equipe.') + '</p>' +
+      (c.err ? '<p class="sub" style="color:var(--avoid-ink);margin-top:8px">' + esc(c.err) + '</p>' : '') +
+      '<div class="calgrid">' + DIAS.map(function (n) { return '<div class="dh">' + n + '</div>'; }).join('') + cells + '</div></div>' + calModalHtml();
+    return layout('cal', null, inner);
+  }
+  function calShift(n) { var c = calInit(), d = new Date(c.y, c.m + n, 1); c.y = d.getFullYear(); c.m = d.getMonth(); c.modal = null; render(); }
+  async function calSave() {
+    var m = S.cal.modal, t = (document.getElementById('evt').value || '').trim(), ds = (document.getElementById('evd').value || '').trim();
+    if (!t) { toast('Escreva o que acontece nesse dia.'); return; }
+    var row = { data: m.data, titulo: t, descricao: ds || null, cor: m.cor };
+    var res = m.id ? await sb.from('eventos').update(row).eq('id', m.id) : await sb.from('eventos').insert(row);
+    if (res.error) { toast('Não consegui salvar. Tente de novo.'); return; }
+    S.cal.modal = null; toast('Calendário atualizado.'); calLoad(true); rerenderKeepScroll();
+  }
+  async function calDelete() {
+    var m = S.cal.modal; if (!m || !m.id) return;
+    if (!window.confirm('Excluir este item do calendário?')) return;
+    var res = await sb.from('eventos').delete().eq('id', m.id);
+    if (res.error) { toast('Não consegui excluir. Tente de novo.'); return; }
+    S.cal.modal = null; toast('Item excluído.'); calLoad(true); rerenderKeepScroll();
   }
 
   function vRotina() {
@@ -306,6 +385,7 @@
     else if (p[0] === 'etapa') html = vEtapa(p[1]);
     else if (p[0] === 'biblioteca') html = vBiblioteca();
     else if (p[0] === 'rotina') html = vRotina();
+    else if (p[0] === 'calendario') html = vCalendario();
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
     else html = vHome();
@@ -437,6 +517,15 @@
     var a = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
     if (a === 'toggle') { var id = b.getAttribute('data-id'); S.openSet[id] = !S.openSet[id]; b.closest('.acc').classList.toggle('open', !!S.openSet[id]); b.setAttribute('aria-expanded', S.openSet[id] ? 'true' : 'false'); }
     else if (a === 'toggle-pb') { var body = b.nextElementSibling; S.pbOpen = body.hasAttribute('hidden'); if (S.pbOpen) body.removeAttribute('hidden'); else body.setAttribute('hidden', ''); b.setAttribute('aria-expanded', S.pbOpen ? 'true' : 'false'); b.querySelector('.chev').classList.toggle('up', S.pbOpen); }
+    else if (a === 'cal-prev') calShift(-1);
+    else if (a === 'cal-next') calShift(1);
+    else if (a === 'cal-today') { S.cal = null; render(); }
+    else if (a === 'cal-day') { if (isGestao()) { S.cal.modal = { id: null, data: b.getAttribute('data-d'), titulo: '', descricao: '', cor: 'lav', readonly: false }; rerenderKeepScroll(); } }
+    else if (a === 'cal-ev') { e.stopPropagation(); var ev = S.cal.eventos.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (ev) { S.cal.modal = { id: ev.id, data: ev.data, titulo: ev.titulo, descricao: ev.descricao || '', cor: ev.cor, readonly: !isGestao() }; rerenderKeepScroll(); } }
+    else if (a === 'cal-close') { S.cal.modal = null; rerenderKeepScroll(); }
+    else if (a === 'cal-cor') { S.cal.modal.cor = b.getAttribute('data-c'); [].forEach.call(document.querySelectorAll('.cor'), function (x) { x.classList.toggle('on', x === b); }); }
+    else if (a === 'cal-save') calSave();
+    else if (a === 'cal-del') calDelete();
     else if (a === 'copy') { var t = b.getAttribute('data-t'); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Fala copiada'); }, function () { toast('Não consegui copiar. Selecione o texto e use Ctrl C.'); }); }
     else if (a === 'mat') toast('Em breve este item abrirá o arquivo “' + b.getAttribute('data-t') + '”.');
     else if (a === 'open') go('#/situacao/' + b.getAttribute('data-id'));
