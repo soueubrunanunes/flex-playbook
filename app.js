@@ -306,7 +306,7 @@
 
 
   /* ---------- organograma ---------- */
-  var ORG = { data: null, fotos: null, loading: false };
+  var ORG = { data: null, fotos: null, loading: false, z: 1 };
   function orgAreaCls(a) {
     var t = norm(a || '');
     if (t.indexOf('admin') > -1) return 'adm'; if (t.indexOf('comerc') > -1) return 'com'; if (t.indexOf('rh') > -1) return 'rh';
@@ -319,7 +319,7 @@
     return '<div class="' + cls + '">' + ini + '</div>';
   }
   function vOrganograma() {
-    return layout('org', null, '<div class="view"><div class="orgtop" id="orgtop"></div><div class="orgwrap"><div class="orgstage" id="orgstage"><p class="orgload">Carregando organograma…</p></div></div></div>');
+    return layout('org', null, '<div class="view"><div class="orgtop" id="orgtop"></div><div class="orgwrap" id="orgwrap"><div class="orgsizer" id="orgsizer"><div class="orgstage" id="orgstage"><p class="orgload">Carregando organograma…</p></div></div></div></div>');
   }
   async function orgBind() {
     var box = document.getElementById('orgstage'); if (!box) return;
@@ -374,7 +374,9 @@
     box.innerHTML = h; box._ids = ids;
     var lid = {}; D.forEach(function (p) { if (p.lider) lid[p.lider] = 1; });
     var areas = {}; D.forEach(function (p) { if (p.area) areas[p.area] = 1; });
-    document.getElementById('orgtop').innerHTML = '<span class="dot"></span>Organograma · ' + D.length + ' pessoas · ' + Object.keys(lid).length + ' líderes · ' + Object.keys(areas).length + ' áreas';
+    document.getElementById('orgtop').innerHTML = '<span class="dot"></span><span>Organograma · ' + D.length + ' pessoas · ' + Object.keys(lid).length + ' líderes · ' + Object.keys(areas).length + ' áreas</span>' +
+      '<div class="orgzoom" role="group" aria-label="Zoom do organograma"><button data-act="oz-out" aria-label="Diminuir zoom">−</button><span id="ozpct">100%</span><button data-act="oz-in" aria-label="Aumentar zoom">+</button><button data-act="oz-fit" class="fit">Ajustar</button></div>';
+    orgZoom(ORG.z);
     orgLines();
   }
 
@@ -407,11 +409,27 @@
     if (e.key === 'Escape' && ORG.sel) orgSel(null);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-pid]')) { e.preventDefault(); e.target.click(); }
   });
+  function orgZoom(z) {
+    var box = document.getElementById('orgstage'), sz = document.getElementById('orgsizer'); if (!box || !sz) return;
+    z = Math.max(0.3, Math.min(1.6, z)); ORG.z = z;
+    box.style.transform = 'scale(' + z + ')';
+    sz.style.width = (box.offsetWidth * z) + 'px'; sz.style.height = (box.offsetHeight * z) + 'px';
+    var p = document.getElementById('ozpct'); if (p) p.textContent = Math.round(z * 100) + '%';
+  }
+  function orgFit() {
+    var box = document.getElementById('orgstage'), w = document.getElementById('orgwrap'); if (!box || !w) return;
+    orgZoom(Math.floor(Math.min(1, (w.clientWidth - 48) / box.offsetWidth) * 20) / 20);
+    w.scrollLeft = 0; w.scrollTop = 0;
+  }
+  document.addEventListener('wheel', function (e) {
+    var w = document.getElementById('orgwrap'); if (!w || !e.ctrlKey || !w.contains(e.target)) return;
+    e.preventDefault(); orgZoom(ORG.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+  }, { passive: false });
   function orgLines() {
     var box = document.getElementById('orgstage'), sv = document.getElementById('orgsv'); if (!box || !sv) return;
-    var st = box.getBoundingClientRect();
-    function pt(id, side) { var el = document.getElementById(id); if (!el) return null; var r = el.getBoundingClientRect(); return [r.left - st.left + r.width / 2, (side === 'b' ? r.bottom : r.top) - st.top, r]; }
-    sv.setAttribute('width', box.scrollWidth); sv.setAttribute('height', box.scrollHeight);
+    var st = box.getBoundingClientRect(), k = (st.width / box.offsetWidth) || 1;
+    function pt(id, side) { var el = document.getElementById(id); if (!el) return null; var r = el.getBoundingClientRect(); return [(r.left - st.left + r.width / 2) / k, ((side === 'b' ? r.bottom : r.top) - st.top) / k, r]; }
+    sv.setAttribute('width', box.offsetWidth); sv.setAttribute('height', box.offsetHeight);
     var o = '<defs><linearGradient id="orgg" x1="0" x2="1"><stop offset="0" stop-color="#B8ABF0"/><stop offset="1" stop-color="#8FC4EC"/></linearGradient></defs>';
     (box._ids || []).forEach(function (t) {
       var a = pt(t[2], 'b'), b = pt(t[0], 't'); if (!a || !b) return;
@@ -424,7 +442,7 @@
     });
     var s0 = document.getElementById('s0'), s1 = document.getElementById('s1'), pill = document.getElementById('orgpill');
     if (s0 && s1) {
-      var r0 = s0.getBoundingClientRect(), r1 = s1.getBoundingClientRect(), y = r0.top - st.top + r0.height * 0.42, x0 = r0.right - st.left, x1 = r1.left - st.left;
+      var r0 = s0.getBoundingClientRect(), r1 = s1.getBoundingClientRect(), y = (r0.top - st.top + r0.height * 0.42) / k, x0 = (r0.right - st.left) / k, x1 = (r1.left - st.left) / k;
       o += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="#CFC8EE" stroke-width="1.5" stroke-dasharray="5 5"/>';
       if (pill) { pill.style.left = ((x0 + x1) / 2) + 'px'; pill.style.top = y + 'px'; pill.style.display = 'block'; }
     } else if (pill) pill.style.display = 'none';
@@ -797,6 +815,9 @@
     else if (a === 'cal-cor') { S.cal.modal.cor = b.getAttribute('data-c'); [].forEach.call(document.querySelectorAll('.cor'), function (x) { x.classList.toggle('on', x === b); }); }
     else if (a === 'cal-save') calSave();
     else if (a === 'cal-del') calDelete();
+    else if (a === 'oz-in') orgZoom(Math.round((ORG.z + 0.1) * 10) / 10);
+    else if (a === 'oz-out') orgZoom(Math.round((ORG.z - 0.1) * 10) / 10);
+    else if (a === 'oz-fit') orgFit();
     else if (a === 'toggle-rot') { var rb = b.nextElementSibling; S.rotOpen = rb.hasAttribute('hidden'); if (S.rotOpen) rb.removeAttribute('hidden'); else rb.setAttribute('hidden', ''); b.setAttribute('aria-expanded', S.rotOpen ? 'true' : 'false'); b.querySelector('.chev').classList.toggle('up', S.rotOpen); }
     else if (a === 'rot-dia') { S.rotDia = i; rerenderKeepScroll(); }
     else if (a === 'rot-modo') { S.rotModo = b.getAttribute('data-m'); rerenderKeepScroll(); }

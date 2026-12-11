@@ -360,3 +360,7 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .lkav{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#4B3FA0;flex:none}.lkav.c0{background:#DCD5F8}.lkav.c1{background:#CBEFE2}.lkav.c2{background:#CDE5F7}.lkav.c3{background:#F4D3EC}
 .lkt{display:flex;flex-direction:column;min-width:0;flex:1}.lkt b{font-size:14.5px;line-height:1.2}.lkt small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ext{width:16px;height:16px;stroke:var(--muted);flex:none}
 .login .brandlogo{align-self:flex-start}
+
+.orgtop{flex-wrap:wrap}.orgzoom{margin-left:auto;display:flex;align-items:center;gap:6px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:5px 6px;letter-spacing:0;text-transform:none}
+.orgzoom button{height:32px;min-width:34px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font:700 14px inherit;color:var(--ink);cursor:pointer}.orgzoom button:hover{background:var(--lav)}.orgzoom span{min-width:44px;text-align:center;font-size:13px;font-weight:600;color:var(--muted)}
+.orgsizer{position:relative}.orgstage{transform-origin:0 0;min-width:0!important}
