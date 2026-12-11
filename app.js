@@ -121,6 +121,25 @@
     return '<div class="shell">' + iconRail(active, sub) + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
   }
   function firstName() { return String(S.user.nome || '').split(' ')[0]; }
+  /* menu recolhido: abre ao passar o mouse na faixa de ícones e fecha ao tirar o mouse do menu */
+  var HV = { lock: false, tin: null, tout: null };
+  function hoverOk() { return window.matchMedia && matchMedia('(hover:hover) and (min-width:981px)').matches; }
+  document.addEventListener('mousemove', function (e) { if (HV.lock && e.clientX > 90) HV.lock = false; });
+  document.addEventListener('mouseover', function (e) {
+    if (!hoverOk() || !e.target.closest) return;
+    if (e.target.closest('.irail') && !HV.lock && !document.body.classList.contains('menu')) {
+      clearTimeout(HV.tin); HV.tin = setTimeout(function () { if (!HV.lock) document.body.classList.add('menu'); }, 120);
+    }
+    if (e.target.closest('.sb')) clearTimeout(HV.tout);
+  });
+  document.addEventListener('mouseout', function (e) {
+    if (!hoverOk() || !e.target.closest) return;
+    var to = e.relatedTarget;
+    if (e.target.closest('.irail') && !(to && to.closest && to.closest('.irail,.sb'))) clearTimeout(HV.tin);
+    if (e.target.closest('.sb') && !(to && to.closest && to.closest('.sb'))) {
+      clearTimeout(HV.tout); HV.tout = setTimeout(function () { document.body.classList.remove('menu'); }, 220);
+    }
+  });
   function iconRail(active, sub) {
     var inPb = /^cat:|^etapas$|^home$|^est:/.test(active) || !!sub;
     function a(h, i, t, on) { return '<a class="irb ' + (on ? 'on' : '') + '" href="' + h + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + '</a>'; }
@@ -627,7 +646,7 @@
   /* ---------- roteador ---------- */
   function render() {
     var app = document.getElementById('app');
-    document.body.classList.remove('menu');
+    document.body.classList.remove('menu'); HV.lock = true;
     if (!S.booted) { app.innerHTML = vLoading(); return; }
     var h = location.hash.replace(/^#/, '') || '/';
     var p = h.split('/').filter(Boolean);
@@ -774,7 +793,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.user) { e.preventDefault(); focusSearch(); }
-    if (e.key === 'Escape') document.body.classList.remove('menu');
+    if (e.key === 'Escape') { document.body.classList.remove('menu'); HV.lock = true; }
   });
   function focusSearch() { document.body.classList.remove('menu'); abrirBusca(); }
   function abrirBusca() {
@@ -831,7 +850,7 @@
     else if (a === 'mat') toast('Em breve este item abrirá o arquivo “' + b.getAttribute('data-t') + '”.');
     else if (a === 'open') go('#/situacao/' + b.getAttribute('data-id'));
     else if (a === 'open-menu') document.body.classList.add('menu');
-    else if (a === 'close-menu') document.body.classList.remove('menu');
+    else if (a === 'close-menu') { document.body.classList.remove('menu'); HV.lock = true; }
     else if (a === 'focus-search') focusSearch();
     else if (a === 'busca-fechar') fecharBusca();
     else if (a === 'busca-abrir') { var bid = b.getAttribute('data-id'); fecharBusca(); go('#/situacao/' + bid); }
