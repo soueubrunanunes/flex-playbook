@@ -262,3 +262,13 @@ create policy org_config_ver on public.org_config for select to authenticated us
 revoke all on public.org_pessoas, public.org_config from anon;
 revoke all on public.org_pessoas, public.org_config from authenticated;
 grant select on public.org_pessoas, public.org_config to authenticated;
+
+-- ===== Estratégias do Playbook =====
+create table if not exists public.estrategias(id text primary key,nome text not null,ordem int not null default 0);
+alter table public.estrategias enable row level security;
+create policy estrategias_ver on public.estrategias for select to authenticated using (true);
+revoke all on public.estrategias from anon;
+revoke all on public.estrategias from authenticated;
+grant select on public.estrategias to authenticated;
+alter table public.situacoes add column if not exists estrategia text references public.estrategias(id) on update cascade on delete set null;
+-- as 9 estratégias foram inseridas pelo SQL Editor (nomes e ordem em public.estrategias)

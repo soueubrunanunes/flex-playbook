@@ -10,7 +10,7 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
 
-  var S = { booted: false, user: null, situacoes: [], categorias: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
+  var S = { booted: false, user: null, situacoes: [], categorias: [], estrategias: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
 
   /* ---------- utilitários ---------- */
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -24,6 +24,7 @@
     return S.user && S.user.papel === 'supervisor' ? 'Supervisor' : 'Vendedor';
   }
   function sit(id) { return S.situacoes.filter(function (s) { return s.id === id; })[0]; }
+  function est(id) { return S.estrategias.filter(function (e) { return e.id === id; })[0] || null; }
   function cat(id) { return S.categorias.filter(function (c) { return c.id === id; })[0] || { id: id, nome: id, icone: 'chat' }; }
   function etapa(n) { return S.etapas.filter(function (e) { return e.n === +n; })[0]; }
   function count(id) { return S.counts[id] || 0; }
@@ -52,18 +53,21 @@
       sb.from('categorias').select('*').order('ordem'),
       sb.from('etapas').select('*').order('n'),
       sb.from('situacoes').select('*').order('ordem').order('titulo'),
-      sb.rpc('contagem_consultas')
+      sb.rpc('contagem_consultas'),
+      sb.from('estrategias').select('*').order('ordem')
     ]);
+    var estR = r.pop();
     for (var i = 0; i < r.length; i++) if (r[i].error) throw r[i].error;
     if (!r[0].data) { var e = new Error('perfil não encontrado'); e.perfil = true; throw e; }
     S.user = r[0].data;
+    S.estrategias = (estR && estR.data) || [];
     S.categorias = r[1].data || [];
     S.etapas = r[2].data || [];
     S.situacoes = r[3].data || [];
     S.counts = {};
     (r[4].data || []).forEach(function (x) { S.counts[x.situacao_id] = Number(x.total); });
   }
-  function resetState() { S.user = null; S.situacoes = []; S.categorias = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
+  function resetState() { S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
 
   /* ---------- peças ---------- */
   function sidebar(active, sub) {
@@ -71,19 +75,23 @@
       '<div class="brand brandB"><img class="brandlogo" src="logo-flex.png" alt="Flex Soluções"><div class="brandrow"><div class="logo" title="' + esc(S.user.nome) + '">' + esc((S.user.nome || S.user.email || '?').trim().charAt(0).toUpperCase()) + '</div><span>Portal Flex</span></div></div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
       '<a class="nav ' + (active === 'cal' ? 'on' : '') + '" href="#/calendario">' + ic('cal') + 'Calendário</a>';
-    var inPb = /^cat:|^etapas$|^home$/.test(active) || !!sub;
+    var inPb = /^cat:|^etapas$|^home$|^est:/.test(active) || !!sub;
     var pbOpen = S.pbOpen === undefined ? inPb : S.pbOpen;
     var rotOpen = S.rotOpen === undefined ? /^rot:/.test(active) : S.rotOpen;
+    var curE = (/^est:/.test(active) ? active.split(':')[1] : (sub && sub.estrategia)) || '';
+    var curC = /^est:[^:]+:/.test(active) ? active.split(':')[2] : '';
     h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
       '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>' +
       '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>';
-    S.categorias.forEach(function (c) {
-      var n = S.situacoes.filter(function (s) { return s.categoria === c.id; }).length;
-      h += '<a class="nav ' + (active === 'cat:' + c.id ? 'on' : '') + '" href="#/categoria/' + esc(c.id) + '">' + ic(c.icone) + esc(c.nome) + '<span class="cnt">' + n + '</span></a>';
-      if (sub && sub.categoria === c.id) {
-        h += '<div class="sbsub">';
-        S.situacoes.filter(function (s) { return s.categoria === c.id; }).forEach(function (s) {
-          h += '<a class="' + (s.id === sub.id ? 'on' : '') + '" href="#/situacao/' + esc(s.id) + '">' + esc(s.titulo) + '</a>';
+    S.estrategias.forEach(function (e) {
+      var open = e.id === curE;
+      h += '<a class="nav est ' + (open ? 'open' : '') + '" href="#/estrategia/' + esc(e.id) + '">' + ic('route') + '<span class="et">' + esc(e.nome) + '</span><span class="chev ' + (open ? 'up' : '') + '">' + ic('down') + '</span></a>';
+      if (open) {
+        h += '<div class="sbsub2">';
+        S.categorias.forEach(function (c) {
+          var list = S.situacoes.filter(function (x) { return x.estrategia === e.id && x.categoria === c.id; });
+          h += '<a class="' + (curC === c.id ? 'on' : '') + '" href="#/estrategia/' + esc(e.id) + '/' + esc(c.id) + '">' + ic(c.icone) + esc(c.nome) + '<span class="cnt">' + list.length + '</span></a>';
+          if (sub && sub.estrategia === e.id && sub.categoria === c.id) list.forEach(function (x) { h += '<a class="sit ' + (x.id === sub.id ? 'on' : '') + '" href="#/situacao/' + esc(x.id) + '">' + esc(x.titulo) + '</a>'; });
         });
         h += '</div>';
       }
@@ -104,7 +112,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/biblioteca', 'clip', 'Biblioteca', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/biblioteca', 'clip', 'Biblioteca', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -129,7 +137,7 @@
     var inner = '<div class="view">' + topbar() +
       '<h1 class="big">O que o cliente acabou de dizer?</h1><p class="sub">Digite ou escolha. A resposta aparece na hora, em poucos passos.</p>' +
       '<div class="searchwrap"><label class="search">' + ic('search') + '<input id="q" type="search" autocomplete="off" placeholder="Digite o que ele disse…" value="' + esc(S.q) + '" aria-label="Buscar situação"></label><div id="results"></div></div>' +
-      '<div class="quick stag">' + quick + '<a class="qc more" href="#/categoria/' + esc((S.categorias[0] || {}).id || '') + '">Ver todas as situações</a></div>' +
+      '<div class="quick stag">' + quick + '<a class="qc more" href="#/estrategia/' + esc((S.estrategias[0] || {}).id || '') + '">Ver todas as situações</a></div>' +
       '<div class="sec"><div class="sechead"><h2>Ou siga a trilha da venda</h2><a href="#/etapas">Ver todas as etapas →</a></div>' +
       '<div class="trail"><div class="rail"></div><div class="nodes">' + nodes + '</div><p class="hint">Clique em uma etapa para ver o objetivo, o que perguntar e quando avançar.</p></div></div>' +
       (S.situacoes.length ? '<div class="sec"><div class="sechead"><h2>' + (anyCount ? 'Mais consultadas nos últimos 30 dias' : 'Para começar') + '</h2></div><div class="cards3 stag">' + top + '</div></div>' : '') +
@@ -154,7 +162,7 @@
     if (!s) return layout('', null, '<div class="view">' + topbar() + '<h1 class="big">Situação não encontrada</h1><a class="btn" href="#/">Voltar ao início</a></div>');
     var e = etapa(s.etapa), c = cat(s.categoria);
     var mats = (s.materiais || []).map(function (m) { return '<button class="mat" data-act="mat" data-t="' + esc(m.titulo) + '">' + ic(m.tipo === 'Case' ? 'star' : 'file') + esc(m.titulo) + '<small>' + esc(m.tipo) + '</small></button>'; }).join('') || '<p class="sub" style="font-size:15px;margin-top:8px">Nenhum material ligado a esta situação ainda.</p>';
-    var inner = '<div class="view"><div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><div class="crumb" style="margin:0"><a href="#/categoria/' + esc(c.id) + '">' + esc(c.nome) + '</a> › <b>' + esc(s.titulo) + '</b></div><span></span></div>' +
+    var inner = '<div class="view"><div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><div class="crumb" style="margin:0">' + (est(s.estrategia) ? '<a href="#/estrategia/' + esc(s.estrategia) + '">' + esc(est(s.estrategia).nome) + '</a> › <a href="#/estrategia/' + esc(s.estrategia) + '/' + esc(c.id) + '">' + esc(c.nome) + '</a>' : '<a href="#/categoria/' + esc(c.id) + '">' + esc(c.nome) + '</a>') + ' › <b>' + esc(s.titulo) + '</b></div><span></span></div>' +
       '<div class="sithead" style="margin-top:18px"><div class="ico">' + ic(s.icone) + '</div><h1>' + esc(s.titulo) + '</h1><span class="tag">' + esc(c.nome) + '</span>' +
       '<div class="acts">' + (isEditor() ? '<a class="btn sec" href="#/editar/' + esc(s.id) + '">' + ic('edit') + 'Editar</a>' : '') + '</div></div>' +
       '<div class="sitgrid"><div class="stag">' +
@@ -164,7 +172,21 @@
       '</div><div class="side">' +
       '<div class="box"><span class="lbl">Etapa do funil</span>' + (e ? '<a class="stagebadge" href="#/etapa/' + e.n + '"><span class="n c' + ((e.n - 1) % 4) + '">' + e.n + '</span><b>' + esc(e.nome) + '</b></a><p class="sub" style="font-size:14.5px;margin-top:8px">' + esc(e.objetivo) + '</p>' : '<p class="sub">Sem etapa definida.</p>') + '</div>' +
       '<div class="box"><span class="lbl">Provas e materiais</span>' + mats + '</div></div></div></div>';
-    return layout('cat:' + s.categoria, s, inner);
+    return layout(est(s.estrategia) ? 'est:' + s.estrategia + ':' + s.categoria : 'cat:' + s.categoria, s, inner);
+  }
+
+  function vEstrategia(eid, cid) {
+    var e = est(eid);
+    if (!e) return vHome();
+    var cats = cid ? S.categorias.filter(function (c) { return c.id === cid; }) : S.categorias;
+    var total = S.situacoes.filter(function (x) { return x.estrategia === e.id; }).length;
+    var body = cats.map(function (c, k) {
+      var list = S.situacoes.filter(function (x) { return x.estrategia === e.id && x.categoria === c.id; });
+      var rows = list.map(function (x, i) { return '<a class="row" href="#/situacao/' + esc(x.id) + '"><div class="ico c' + ((i + k) % 4) + '">' + ic(x.icone) + '</div><div><b>' + esc(x.titulo) + '</b><small>“' + esc(x.pergunta) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('');
+      return '<div class="secg"><div class="sech">' + ic(c.icone) + '<b>' + esc(c.nome) + '</b><span class="cnt">' + list.length + '</span></div>' + (rows ? '<div class="list stag">' + rows + '</div>' : '<p class="empty">Nenhuma situação ainda.</p>') + '</div>';
+    }).join('');
+    var crumb = '<div class="crumb" style="margin-top:14px">Playbook › ' + (cid ? '<a href="#/estrategia/' + esc(e.id) + '">' + esc(e.nome) + '</a> › <b>' + esc(cats[0] ? cats[0].nome : '') + '</b>' : '<b>' + esc(e.nome) + '</b>') + '</div>';
+    return layout('est:' + e.id + (cid ? ':' + cid : ''), null, '<div class="view">' + topbar() + crumb + '<h1 class="big" style="font-size:clamp(26px,3.4vw,40px)">' + esc(e.nome) + '</h1><p class="sub">' + (cid ? esc(cats[0] ? cats[0].nome : '') : total + ' situações nesta estratégia') + '. Escolha a que mais se parece com o que o cliente disse.</p>' + body + '</div>');
   }
 
   function vCategoria(id) {
@@ -490,7 +512,7 @@
   }
 
   /* ---------- edição (editor) ---------- */
-  function blankSit() { return { id: '', titulo: '', categoria: (S.categorias[0] || {}).id || '', etapa: (S.etapas[0] || {}).n || 1, icone: 'chat', pergunta: '', caminhos: [{ nome: 'Caminho 1', cliente: '', faca: '', fala: '' }], evite: '', materiais: [] }; }
+  function blankSit() { return { id: '', titulo: '', categoria: (S.categorias[0] || {}).id || '', estrategia: '', etapa: (S.etapas[0] || {}).n || 1, icone: 'chat', pergunta: '', caminhos: [{ nome: 'Caminho 1', cliente: '', faca: '', fala: '' }], evite: '', materiais: [] }; }
   function previewHtml(d) {
     return '<div class="pv"><div class="t"><span class="ico">' + ic(d.icone) + '</span>' + esc(d.titulo || 'Sem título') + '</div>' +
       '<div class="r">“' + esc(d.pergunta || 'Pergunta inicial…') + '”</div>' +
@@ -525,6 +547,7 @@
       '<div class="acts"><button class="btn ghost" data-act="cancel">Cancelar</button><button class="btn" data-act="publish">Publicar</button></div></div>' +
       '<div class="edgrid"><div class="form">' +
       '<div class="field"><label>Título da situação</label><input class="inp" data-k="titulo" value="' + esc(d.titulo) + '" placeholder="Ex.: Está caro"></div>' +
+      '<div class="field"><label>Estratégia</label><select class="inp" data-k="estrategia"><option value="">— Sem estratégia —</option>' + opts(S.estrategias, d.estrategia || '', function (e) { return e.id; }, function (e) { return e.nome; }) + '</select></div>' +
       '<div class="two"><div class="field"><label>Categoria</label><select class="inp" data-k="categoria">' + opts(S.categorias, d.categoria, function (c) { return c.id; }, function (c) { return c.nome; }) + '</select></div>' +
       '<div class="field"><label>Etapa do funil</label><select class="inp" data-k="etapa">' + opts(S.etapas, d.etapa, function (e) { return e.n; }, function (e) { return e.n + ' · ' + e.nome; }) + '</select></div></div>' +
       '<div class="field"><label>Ícone</label><select class="inp" data-k="icone">' + opts(ICONS, d.icone, function (x) { return x; }, function (x) { return ICON_NAMES[x] || x; }) + '</select></div>' +
@@ -536,7 +559,7 @@
       '</div><div class="edside side"><div class="box"><span class="lbl">Como o vendedor vê</span><div id="pv">' + previewHtml(d) + '</div></div>' +
       '<div class="note">Ao publicar, todos os vendedores veem o texto novo na próxima vez que abrirem ou atualizarem a página. A versão anterior fica guardada no histórico.</div>' +
       (isNew ? '' : '<button class="btn ghost" data-act="del">' + ic('trash') + 'Excluir situação</button>') + '</div></div></div>';
-    return layout(isNew ? 'novo' : 'cat:' + d.categoria, null, inner);
+    return layout(isNew ? 'novo' : (est(d.estrategia) ? 'est:' + d.estrategia + ':' + d.categoria : 'cat:' + d.categoria), null, inner);
   }
 
   /* ---------- login e estados ---------- */
@@ -575,6 +598,7 @@
     if (!p.length) html = vHome();
     else if (p[0] === 'situacao') html = vSituacao(p[1]);
     else if (p[0] === 'categoria') html = vCategoria(p[1]);
+    else if (p[0] === 'estrategia') html = vEstrategia(p[1], p[2]);
     else if (p[0] === 'etapas') html = vEtapas();
     else if (p[0] === 'etapa') html = vEtapa(p[1]);
     else if (p[0] === 'biblioteca') html = vBiblioteca();
@@ -608,7 +632,7 @@
         return t.split(/\s+/).every(function (w) { return blob.indexOf(w) > -1; });
       });
       box.innerHTML = '<div class="results" role="listbox">' + (hits.length ? hits.map(function (s, i) {
-        return '<button class="res ' + (i === 0 ? 'act' : '') + '" data-act="open" data-id="' + esc(s.id) + '"><span class="ico c' + (i % 4) + '">' + ic(s.icone) + '</span><span><b>' + esc(s.titulo) + '</b><small>' + esc(cat(s.categoria).nome) + ' · “' + esc(s.pergunta) + '”</small></span></button>';
+        return '<button class="res ' + (i === 0 ? 'act' : '') + '" data-act="open" data-id="' + esc(s.id) + '"><span class="ico c' + (i % 4) + '">' + ic(s.icone) + '</span><span><b>' + esc(s.titulo) + '</b><small>' + esc(est(s.estrategia) ? est(s.estrategia).nome + ' · ' : '') + esc(cat(s.categoria).nome) + ' · “' + esc(s.pergunta) + '”</small></span></button>';
       }).join('') : '<div class="empty">Nada encontrado para “' + esc(q.value) + '”. Tente outra palavra, ou veja todas as situações.</div>') + '</div>';
     }
     q.addEventListener('input', run);
@@ -667,7 +691,7 @@
     var isNew = d._for === 'novo', id = isNew ? slug(d.titulo) : d._for;
     if (isNew && sit(id)) id += '-' + Date.now().toString(36);
     var ordem = isNew ? S.situacoes.reduce(function (m, s) { return Math.max(m, s.ordem || 0); }, 0) + 1 : (sit(id).ordem || 0);
-    var row = { id: id, titulo: d.titulo.trim(), categoria: d.categoria, etapa: +d.etapa, icone: d.icone, pergunta: d.pergunta.trim(), evite: d.evite || '', caminhos: d.caminhos, materiais: d.materiais.filter(function (m) { return m.titulo.trim(); }), ordem: ordem };
+    var row = { id: id, titulo: d.titulo.trim(), categoria: d.categoria, estrategia: d.estrategia || null, etapa: +d.etapa, icone: d.icone, pergunta: d.pergunta.trim(), evite: d.evite || '', caminhos: d.caminhos, materiais: d.materiais.filter(function (m) { return m.titulo.trim(); }), ordem: ordem };
     S.busy = true;
     try {
       var r = await sb.from('situacoes').upsert(row).select();
@@ -722,7 +746,7 @@
       });
       S.bact = 0;
       box.innerHTML = '<div class="results" role="listbox">' + (hits.length ? hits.map(function (x, i) {
-        return '<button class="res ' + (i === 0 ? 'act' : '') + '" data-act="busca-abrir" data-id="' + esc(x.id) + '"><span class="ico c' + (i % 4) + '">' + ic(x.icone) + '</span><span><b>' + esc(x.titulo) + '</b><small>' + esc(cat(x.categoria).nome) + '</small></span></button>';
+        return '<button class="res ' + (i === 0 ? 'act' : '') + '" data-act="busca-abrir" data-id="' + esc(x.id) + '"><span class="ico c' + (i % 4) + '">' + ic(x.icone) + '</span><span><b>' + esc(x.titulo) + '</b><small>' + esc(est(x.estrategia) ? est(x.estrategia).nome + ' · ' : '') + esc(cat(x.categoria).nome) + '</small></span></button>';
       }).join('') : '<div class="empty">Nada encontrado para “' + esc(q.value) + '”. Tente outra palavra.</div>') + '</div>';
     }
     run();
