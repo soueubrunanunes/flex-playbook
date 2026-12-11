@@ -118,7 +118,7 @@
     return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
-    return '<div class="shell">' + iconRail(active, sub) + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
+    return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
   }
   function firstName() { return String(S.user.nome || '').split(' ')[0]; }
   /* menu recolhido: abre ao passar o mouse na faixa de ícones e fecha ao tirar o mouse do menu */
@@ -127,25 +127,18 @@
   document.addEventListener('mousemove', function (e) { if (HV.lock && e.clientX > 90) HV.lock = false; });
   document.addEventListener('mouseover', function (e) {
     if (!hoverOk() || !e.target.closest) return;
-    if (e.target.closest('.irail') && !HV.lock && !document.body.classList.contains('menu')) {
-      clearTimeout(HV.tin); HV.tin = setTimeout(function () { if (!HV.lock) document.body.classList.add('menu'); }, 120);
+    if (e.target.closest('.sb')) {
+      clearTimeout(HV.tout);
+      if (!HV.lock && !document.body.classList.contains('menu')) { clearTimeout(HV.tin); HV.tin = setTimeout(function () { if (!HV.lock) document.body.classList.add('menu'); }, 120); }
     }
-    if (e.target.closest('.sb')) clearTimeout(HV.tout);
   });
   document.addEventListener('mouseout', function (e) {
     if (!hoverOk() || !e.target.closest) return;
     var to = e.relatedTarget;
-    if (e.target.closest('.irail') && !(to && to.closest && to.closest('.irail,.sb'))) clearTimeout(HV.tin);
     if (e.target.closest('.sb') && !(to && to.closest && to.closest('.sb'))) {
-      clearTimeout(HV.tout); HV.tout = setTimeout(function () { document.body.classList.remove('menu'); }, 220);
+      clearTimeout(HV.tin); clearTimeout(HV.tout); HV.tout = setTimeout(function () { document.body.classList.remove('menu'); }, 220);
     }
   });
-  function iconRail(active, sub) {
-    var inPb = /^cat:|^etapas$|^home$|^est:/.test(active) || !!sub;
-    function a(h, i, t, on) { return '<a class="irb ' + (on ? 'on' : '') + '" href="' + h + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + '</a>'; }
-    return '<nav class="irail" aria-label="Menu resumido"><img class="irlogo" src="logo-flex.png" alt="Flex Soluções"><button class="irtg" data-act="open-menu" title="Abrir menu" aria-label="Abrir menu">' + ic('menu') + '</button><div class="irsep"></div>' +
-      a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', inPb) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/organograma', 'org', 'Organograma', active === 'org') + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
-  }
   function topbar(extra) {
     return '<div class="top"><button class="menubtn" data-act="open-menu" aria-label="Abrir menu">' + ic('menu') + '</button><span>Olá, <b>' + esc(firstName()) + '</b></span><span></span></div>';
   }

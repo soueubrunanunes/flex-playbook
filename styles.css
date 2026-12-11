@@ -365,20 +365,19 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .orgzoom button{height:32px;min-width:34px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font:700 14px inherit;color:var(--ink);cursor:pointer}.orgzoom button:hover{background:var(--lav)}.orgzoom span{min-width:44px;text-align:center;font-size:13px;font-weight:600;color:var(--muted)}
 .orgsizer{position:relative}.orgstage{transform-origin:0 0;min-width:0!important}
 
-/* menu recolhido no computador: faixa de ícones + menu completo por cima */
-.irail{display:none}
+/* menu no computador: faixa de ícones que se abre no próprio lugar ao passar o mouse */
 @media (min-width:981px){
   .shell{display:block}
-  .irail{display:flex;flex-direction:column;align-items:center;gap:8px;position:fixed;left:0;top:0;bottom:0;width:76px;padding:14px 0;background:var(--surface);border-right:1.5px solid var(--line);z-index:30}
-  .irlogo{width:60px;height:auto;margin-bottom:4px}
-  .irtg,.irb{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink);cursor:pointer}
-  .irtg .i,.irb .i{width:22px;height:22px}
-  .irb:hover,.irtg:hover{background:var(--soft)}.irb.on{background:var(--lav)}.irb.on .i{stroke:var(--icon)}
-  .irsep{width:30px;border-top:1.5px solid var(--line);margin:4px 0}
-  .sb{position:fixed;left:0;top:0;bottom:0;width:300px;z-index:50;transform:translateX(-102%);transition:transform .3s;box-shadow:0 0 40px rgba(40,30,100,.25);overflow-y:auto;height:auto}
-  body.menu .sb{transform:none}
-  .scrim{display:block;position:fixed;inset:0;background:rgba(39,37,77,.28);z-index:45;opacity:0;pointer-events:none;transition:opacity .3s}
-  body.menu .scrim{opacity:1;pointer-events:auto}
+  .sb{position:fixed;left:0;top:0;bottom:0;height:auto;width:76px;padding:22px 14px;overflow:hidden;z-index:50;transition:width .25s ease,box-shadow .25s}
+  body.menu .sb{width:300px;overflow-y:auto;box-shadow:0 0 40px rgba(40,30,100,.18)}
+  .sb .nav,.sb .sbsearch{white-space:nowrap;overflow:hidden}
+  .sb .brandlogo{width:46px;height:auto;align-self:flex-start;margin-left:4px;transition:width .25s}
+  body.menu .sb .brandlogo{width:auto;height:46px;align-self:center;margin-left:0}
+  body:not(.menu) .sb .brandrow,body:not(.menu) .sb .grp,body:not(.menu) .sb .pbbody,body:not(.menu) .sb .chev,body:not(.menu) .sb .user>a>div:last-child,body:not(.menu) .sb .user .out{display:none}
+  body:not(.menu) .sb .user{padding:0;background:none;border:0}
+  body:not(.menu) .sb .nav,body:not(.menu) .sb .sbsearch{font-size:0;gap:0;justify-content:center;padding-left:0;padding-right:0}
+  body:not(.menu) .sb .nav .i,body:not(.menu) .sb .sbsearch .i{margin:0}
+  .scrim{display:none!important}
   main{margin-left:76px}
   .top .menubtn{display:none}
 }
