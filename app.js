@@ -325,14 +325,14 @@
     var socios = D.filter(function (p) { return p.tipo === 'socio'; });
     function card(p, id) {
       var n = desc(p.nome), a = p.area || '';
-      return '<div class="orgcard ' + (p.tipo === 'socio' ? 'soc ' : '') + 'a-' + orgAreaCls(a) + '" id="' + id + '">' + orgAv(p, 'oav big') + '<h3>' + esc(p.nome) + '</h3>' +
+      return '<div class="orgcard ' + (p.tipo === 'socio' ? 'soc ' : '') + 'a-' + orgAreaCls(a) + '" id="' + id + '" data-pid="' + esc(p.id) + '" tabindex="0" role="button">' + orgAv(p, 'oav big') + '<h3>' + esc(p.nome) + '</h3>' +
         (p.tipo === 'socio' ? '<p>' + esc(p.cargo || '') + '</p>' : '<span class="chip">' + esc(a) + '</span>') +
         (n ? '<div class="cnt"><b>' + n + '</b><span>no time</span></div>' : '') + '</div>';
     }
     function squad(p, id) {
       var m = by[p.nome] || []; if (!m.length) return '';
-      return '<div class="orgsquad" id="' + id + '"><div class="sh">SQUAD · ' + m.length + '</div><div class="mg">' +
-        m.map(function (x, i) { return '<div class="m">' + orgAv(x, 'oav c' + (i % 4)) + '<span>' + esc(x.nome) + '</span></div>'; }).join('') + '</div></div>';
+      return '<div class="orgsquad" id="' + id + '" data-lid="' + esc(p.id) + '"><div class="sh">SQUAD · ' + m.length + '</div><div class="mg">' +
+        m.map(function (x, i) { return '<div class="m" data-pid="' + esc(x.id) + '" tabindex="0" role="button">' + orgAv(x, 'oav c' + (i % 4)) + '<span>' + esc(x.nome) + '</span></div>'; }).join('') + '</div></div>';
     }
     var h = '<svg class="orgsv" id="orgsv"></svg><div class="orgrow">', ids = [];
     socios.forEach(function (s, si) {
@@ -341,7 +341,7 @@
       kids.forEach(function (k, ki) {
         var id = 'k' + si + '_' + ki, sq = squad(k, 'q' + si + '_' + ki);
         h += '<div class="orgcol">' + card(k, id) + (sq ? '<div class="orggap"></div>' + sq : '') + '</div>';
-        ids.push([id, sq ? 'q' + si + '_' + ki : null, 's' + si]);
+        ids.push([id, sq ? 'q' + si + '_' + ki : null, 's' + si, k.id]);
       });
       h += '</div></div>';
     });
@@ -352,6 +352,36 @@
     document.getElementById('orgtop').innerHTML = '<span class="dot"></span>Organograma · ' + D.length + ' pessoas · ' + Object.keys(lid).length + ' líderes · ' + Object.keys(areas).length + ' áreas';
     orgLines();
   }
+
+  function orgSel(id) {
+    var box = document.getElementById('orgstage'); if (!box || !ORG.data) return;
+    ORG.sel = id || null;
+    var q = function (sel) { return Array.prototype.slice.call(box.querySelectorAll(sel)); };
+    q('.on').forEach(function (e) { e.classList.remove('on'); });
+    q('.orgln').forEach(function (e) { e.classList.remove('hl'); });
+    box.classList.toggle('orgsel', !!id);
+    if (!id) return;
+    var by = {}; ORG.data.forEach(function (p) { by[p.id] = p; });
+    var byName = {}; ORG.data.forEach(function (p) { if (p.tipo !== 'membro') byName[p.nome] = p; });
+    var p = by[id]; if (!p) return;
+    var lead = p.tipo === 'membro' ? byName[p.lider] : (p.tipo === 'lider' ? p : null);
+    var soc = p.tipo === 'socio' ? p : (lead ? byName[lead.lider] : null);
+    var act = [p, lead, soc].filter(Boolean);
+    act.forEach(function (x) { q('[data-pid="' + x.id + '"]').forEach(function (e) { e.classList.add('on'); }); });
+    if (lead) { q('.orgsquad[data-lid="' + lead.id + '"]').forEach(function (e) { e.classList.add('on'); }); q('.orgln[data-lid="' + lead.id + '"]').forEach(function (e) { e.classList.add('hl'); }); }
+    if (p.tipo === 'socio') q('.orgcard:not(.soc)').forEach(function (e) { var l = by[e.getAttribute('data-pid')]; if (l && l.lider === p.nome) { e.classList.add('on'); q('.orgln[data-lid="' + l.id + '"]').forEach(function (x) { x.classList.add('hl'); }); } });
+    if (p.tipo === 'lider') q('.orgsquad[data-lid="' + p.id + '"] .m').forEach(function (e) { e.classList.add('on'); });
+  }
+  document.addEventListener('click', function (e) {
+    var box = document.getElementById('orgstage'); if (!box || !box.contains(e.target) && !e.target.closest('.orgwrap')) return;
+    var el = e.target.closest('[data-pid]');
+    if (el && box.contains(el)) { var id = el.getAttribute('data-pid'); orgSel(ORG.sel === id ? null : id); } else orgSel(null);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!document.getElementById('orgstage')) return;
+    if (e.key === 'Escape' && ORG.sel) orgSel(null);
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-pid]')) { e.preventDefault(); e.target.click(); }
+  });
   function orgLines() {
     var box = document.getElementById('orgstage'), sv = document.getElementById('orgsv'); if (!box || !sv) return;
     var st = box.getBoundingClientRect();
@@ -360,9 +390,12 @@
     var o = '<defs><linearGradient id="orgg" x1="0" x2="1"><stop offset="0" stop-color="#B8ABF0"/><stop offset="1" stop-color="#8FC4EC"/></linearGradient></defs>';
     (box._ids || []).forEach(function (t) {
       var a = pt(t[2], 'b'), b = pt(t[0], 't'); if (!a || !b) return;
-      var m = (a[1] + b[1]) / 2;
-      o += '<path d="M' + a[0] + ' ' + a[1] + ' C ' + a[0] + ' ' + m + ', ' + b[0] + ' ' + m + ', ' + b[0] + ' ' + b[1] + '" fill="none" stroke="url(#orgg)" stroke-width="1.8" opacity=".9"/><circle cx="' + b[0] + '" cy="' + (b[1] - 4) + '" r="3.2" fill="#9D8CE8"/>';
-      if (t[1]) { var c = pt(t[0], 'b'), d = pt(t[1], 't'); if (c && d) o += '<line x1="' + c[0] + '" y1="' + c[1] + '" x2="' + d[0] + '" y2="' + d[1] + '" stroke="#B8ABF0" stroke-width="1.8"/><circle cx="' + d[0] + '" cy="' + (d[1] - 6) + '" r="3.2" fill="#9D8CE8"/>'; }
+      var m = (a[1] + b[1]) / 2, d = 'M' + a[0] + ' ' + a[1] + ' C ' + a[0] + ' ' + m + ', ' + b[0] + ' ' + m + ', ' + b[0] + ' ' + b[1];
+      o += '<g class="orgln" data-lid="' + t[3] + '"><path class="base" d="' + d + '" pathLength="1000" fill="none" stroke="url(#orgg)" stroke-width="1.8"/><path class="flow" d="' + d + '" pathLength="1000" fill="none" style="animation-delay:-' + (Math.random() * 3).toFixed(2) + 's"/><circle cx="' + b[0] + '" cy="' + (b[1] - 4) + '" r="3.2" fill="#9D8CE8"/></g>';
+      if (t[1]) {
+        var c = pt(t[0], 'b'), e = pt(t[1], 't');
+        if (c && e) { var d2 = 'M' + c[0] + ' ' + c[1] + ' L ' + e[0] + ' ' + e[1]; o += '<g class="orgln" data-lid="' + t[3] + '"><path class="base" d="' + d2 + '" pathLength="1000" stroke="#B8ABF0" stroke-width="1.8"/><path class="flow" d="' + d2 + '" pathLength="1000" fill="none" style="animation-delay:-' + (Math.random() * 3).toFixed(2) + 's"/><circle cx="' + e[0] + '" cy="' + (e[1] - 6) + '" r="3.2" fill="#9D8CE8"/></g>'; }
+      }
     });
     var s0 = document.getElementById('s0'), s1 = document.getElementById('s1'), pill = document.getElementById('orgpill');
     if (s0 && s1) {
@@ -371,6 +404,7 @@
       if (pill) { pill.style.left = ((x0 + x1) / 2) + 'px'; pill.style.top = y + 'px'; pill.style.display = 'block'; }
     } else if (pill) pill.style.display = 'none';
     sv.innerHTML = o;
+    orgSel(ORG.sel);
   }
 
   /* ---------- rotina ---------- */

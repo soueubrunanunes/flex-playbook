@@ -338,3 +338,12 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .orgsquad{width:152px;background:#FBFAFF;border:1.5px solid var(--line);border-radius:16px;padding:10px 6px 8px}.orgsquad .sh{font-size:10px;font-weight:800;letter-spacing:1px;color:var(--muted);padding:0 6px 8px}
 .orgsquad .mg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 2px}.orgsquad .m{text-align:center;font-size:9px;font-weight:600;min-width:0}.orgsquad .m span{display:block;margin-top:3px;overflow:hidden;text-overflow:ellipsis}.orgsquad .oav{width:30px;height:30px;font-size:12px}
 .orgpill{display:none;position:absolute;transform:translate(-50%,-50%);font-size:10px;font-weight:800;letter-spacing:1px;color:var(--muted);background:var(--soft);padding:3px 12px;border-radius:999px;border:1px solid var(--line);z-index:2}
+
+.orgcard,.orgsquad .m{cursor:pointer;transition:opacity .25s,transform .2s,box-shadow .25s}.orgcard:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(110,95,200,.18)}.orgsquad .m:hover .oav{box-shadow:0 0 0 2px #B8ABF0}
+.orgcard:focus-visible,.orgsquad .m:focus-visible{outline:2px solid var(--primary-d);outline-offset:2px;border-radius:12px}
+.orgln path.base{opacity:.55;transition:opacity .25s}.orgln .flow{stroke:#7C6BE0;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:60 940;stroke-dashoffset:1000;animation:orgflow 3.2s linear infinite;filter:drop-shadow(0 0 4px #9D8CE8) drop-shadow(0 0 8px rgba(143,196,236,.9))}
+@keyframes orgflow{from{stroke-dashoffset:1000}to{stroke-dashoffset:-60}}
+.orgsel .orgcard:not(.on),.orgsel .orgsquad:not(.on),.orgsel .orgsquad.on .m:not(.on){opacity:.3}
+.orgsel .orgln{opacity:.15;transition:opacity .25s}.orgsel .orgln.hl{opacity:1}.orgsel .orgln.hl path.base{opacity:1}.orgsel .orgln.hl .flow{stroke-width:3.4;animation-duration:1.6s}
+.orgsel .orgcard.on:not(.soc),.orgcard.on{box-shadow:0 0 0 2px #B8ABF0,0 12px 28px rgba(110,95,200,.22)}.orgsquad .m.on .oav{box-shadow:0 0 0 3px #9D8CE8}
+@media (prefers-reduced-motion:reduce){.orgln .flow{animation:none;display:none}}
