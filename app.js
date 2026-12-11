@@ -588,10 +588,10 @@
   function vLoading() { return '<div class="center"><div class="logo">F</div><p>Carregando o playbook…</p></div>'; }
   function vLoadError() { return '<div class="center"><div class="logo">F</div><h2>Não foi possível abrir o playbook</h2><p>' + esc(S.loadError) + '</p><div style="display:flex;gap:10px;margin-top:16px"><button class="btn" data-act="retry">Tentar de novo</button><button class="btn ghost" data-act="logout">Sair</button></div></div>'; }
   function vLogin() {
-    return '<div class="login view"><div class="left"><div class="brand"><div class="logo" style="background:#fff">F</div><div><b>Flex</b><span style="color:#4B3FA0">Playbook de Vendas</span></div></div>' +
-      '<div class="hero"><h1>Seu guia de negociação, sempre à mão.</h1><ul>' +
-      ['Respostas para as objeções mais comuns', 'Quando avançar, insistir ou parar', 'Funciona no computador e no celular'].map(function (t) { return '<li><span>' + ic('check') + '</span>' + t + '</li>'; }).join('') + '</ul></div></div>' +
-      '<div class="right"><div class="card"><div class="lockic">' + ic('lock') + '</div><h2>Entrar no playbook</h2>' +
+    return '<div class="login view"><div class="left"><div class="brand brandB"><img class="brandlogo" src="logo-flex.png" alt="Flex Soluções"></div>' +
+      '<div class="hero"><h1>Tudo da Flex, num só lugar.</h1><ul>' +
+      ['Playbook, rotina e calendário da equipe', 'Organograma e repositório de links', 'Funciona no computador e no celular'].map(function (t) { return '<li><span>' + ic('check') + '</span>' + t + '</li>'; }).join('') + '</ul></div></div>' +
+      '<div class="right"><div class="card"><div class="lockic">' + ic('lock') + '</div><h2>Entrar no portal</h2>' +
       '<p class="s">Use o e-mail da Flex e a senha que o seu gestor passou para você.</p>' +
       '<form id="lf" novalidate><div class="field"><label for="em">E-mail</label><input class="inp" id="em" type="email" inputmode="email" autocomplete="username" placeholder="nome@seudominio.com.br" value="' + esc(S.loginEmail) + '"></div>' +
       '<div class="field" style="margin-top:14px"><label for="pw">Senha</label><input class="inp" id="pw" type="password" autocomplete="current-password"></div>' +
