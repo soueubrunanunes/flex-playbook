@@ -10,7 +10,7 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
 
-  var S = { booted: false, user: null, situacoes: [], categorias: [], estrategias: [], links: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
+  var S = { estOpen: {}, booted: false, user: null, situacoes: [], categorias: [], estrategias: [], links: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
 
   /* ---------- utilitários ---------- */
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -70,7 +70,7 @@
     S.counts = {};
     (r[4].data || []).forEach(function (x) { S.counts[x.situacao_id] = Number(x.total); });
   }
-  function resetState() { S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.links = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
+  function resetState() { S.estOpen = {}; S.lastE = ''; S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.links = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
 
   /* ---------- peças ---------- */
   function sidebar(active, sub) {
@@ -83,21 +83,20 @@
     var rotOpen = S.rotOpen === undefined ? /^rot:/.test(active) : S.rotOpen;
     var curE = (/^est:/.test(active) ? active.split(':')[1] : (sub && sub.estrategia)) || '';
     var curC = /^est:[^:]+:/.test(active) ? active.split(':')[2] : '';
-    h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
+    h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + (inPb ? ' inpb' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
       '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>' +
       '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>';
+    if (curE !== S.lastE) { if (curE) delete S.estOpen[curE]; S.lastE = curE; }
     S.estrategias.forEach(function (e) {
-      var open = e.id === curE;
-      h += '<a class="nav est ' + (open ? 'open' : '') + '" href="#/estrategia/' + esc(e.id) + '">' + ic('route') + '<span class="et">' + esc(e.nome) + '</span><span class="chev ' + (open ? 'up' : '') + '">' + ic('down') + '</span></a>';
-      if (open) {
-        h += '<div class="sbsub2">';
-        S.categorias.forEach(function (c) {
-          var list = S.situacoes.filter(function (x) { return x.estrategia === e.id && x.categoria === c.id; });
-          h += '<a class="' + (curC === c.id ? 'on' : '') + '" href="#/estrategia/' + esc(e.id) + '/' + esc(c.id) + '">' + ic(c.icone) + esc(c.nome) + '<span class="cnt">' + list.length + '</span></a>';
-          if (sub && sub.estrategia === e.id && sub.categoria === c.id) list.forEach(function (x) { h += '<a class="sit ' + (x.id === sub.id ? 'on' : '') + '" href="#/situacao/' + esc(x.id) + '">' + esc(x.titulo) + '</a>'; });
-        });
-        h += '</div>';
-      }
+      var open = S.estOpen[e.id] === undefined ? e.id === curE : !!S.estOpen[e.id];
+      h += '<a class="nav est ' + (e.id === curE ? 'cur' : '') + '" href="#/estrategia/' + esc(e.id) + '">' + ic('route') + '<span class="et">' + esc(e.nome) + '</span><span class="chev ' + (open ? 'up' : '') + '" role="button" tabindex="0" data-act="toggle-est" data-e="' + esc(e.id) + '" aria-label="Mostrar itens de ' + esc(e.nome) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + ic('down') + '</span></a>';
+      h += '<div class="sbsub2" ' + (open ? '' : 'hidden') + '>';
+      S.categorias.forEach(function (c) {
+        var list = S.situacoes.filter(function (x) { return x.estrategia === e.id && x.categoria === c.id; });
+        h += '<a class="' + (curC === c.id && e.id === curE ? 'on' : '') + '" href="#/estrategia/' + esc(e.id) + '/' + esc(c.id) + '">' + ic(c.icone) + '<span class="sn">' + esc(c.nome) + '</span><span class="cnt">' + list.length + '</span></a>';
+        if (sub && sub.estrategia === e.id && sub.categoria === c.id) list.forEach(function (x) { h += '<a class="sit ' + (x.id === sub.id ? 'on' : '') + '" href="#/situacao/' + esc(x.id) + '">' + esc(x.titulo) + '</a>'; });
+      });
+      h += '</div>';
     });
     h += '<a class="nav ' + (active === 'etapas' ? 'on' : '') + '" href="#/etapas">' + ic('route') + 'Etapas do funil</a></div>' +
       '<button class="nav pbtn" data-act="toggle-rot" aria-expanded="' + (rotOpen ? 'true' : 'false') + '">' + ic('clock') + 'Rotina<span class="chev ' + (rotOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
@@ -836,6 +835,12 @@
     else if (a === 'oz-in') orgZoom(Math.round((ORG.z + 0.1) * 10) / 10);
     else if (a === 'oz-out') orgZoom(Math.round((ORG.z - 0.1) * 10) / 10);
     else if (a === 'oz-fit') orgFit();
+    else if (a === 'toggle-est') {
+      e.preventDefault(); e.stopPropagation();
+      var eid = b.getAttribute('data-e'), box = b.closest('.est').nextElementSibling, nowOpen = box.hasAttribute('hidden');
+      S.estOpen[eid] = nowOpen; if (nowOpen) box.removeAttribute('hidden'); else box.setAttribute('hidden', '');
+      b.classList.toggle('up', nowOpen); b.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    }
     else if (a === 'toggle-rot') { var rb = b.nextElementSibling; S.rotOpen = rb.hasAttribute('hidden'); if (S.rotOpen) rb.removeAttribute('hidden'); else rb.setAttribute('hidden', ''); b.setAttribute('aria-expanded', S.rotOpen ? 'true' : 'false'); b.querySelector('.chev').classList.toggle('up', S.rotOpen); }
     else if (a === 'rot-dia') { S.rotDia = i; rerenderKeepScroll(); }
     else if (a === 'rot-modo') { S.rotModo = b.getAttribute('data-m'); rerenderKeepScroll(); }

@@ -381,3 +381,15 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
   main{margin-left:76px}
   .top .menubtn{display:none}
 }
+
+/* menu do Playbook: nomes inteiros, seta em cada estratégia, itens com contagem */
+.sb .nav.est{white-space:normal;overflow:visible;padding:8px 6px 8px 10px!important;border-radius:12px}
+.nav.est.cur{background:var(--lav)}.nav.est.open{background:transparent}.nav.est.cur:hover{background:var(--lav)}
+.est .et{font-size:14.5px;overflow-wrap:anywhere}
+.est .chev{width:28px;height:28px;border-radius:8px;justify-content:center;align-items:center;flex:none;margin:-3px 0 0 auto;cursor:pointer}.est .chev:hover{background:rgba(255,255,255,.75)}
+.sbsub2[hidden]{display:none}.sbsub2{margin:2px 0 8px 26px;padding-left:8px}
+.sbsub2>a:not(.sit){white-space:nowrap}.sbsub2>a .sn{flex:1;min-width:0}
+.sbsub2 .cnt{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;background:var(--soft);color:var(--muted);border-radius:999px;padding:1px 8px;min-width:22px;text-align:center}
+.sbsub2>a.on{background:var(--surface);box-shadow:0 2px 8px rgba(110,95,200,.12)}.sbsub2>a.on .cnt{background:var(--lav);color:var(--icon)}
+@media (min-width:981px){body:not(.menu) .sb .pbtn.inpb{background:var(--lav)}}
+@media (min-width:981px){.sb>*{flex-shrink:0}}
