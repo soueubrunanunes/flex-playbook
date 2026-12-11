@@ -16,7 +16,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book', 'cal']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
+  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book', 'cal', 'org']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
   function slug(t) { return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'situacao'; }
   function isEditor() { return S.user && S.user.papel === 'gestor'; }
   function papelLabel(editorTxt) {
@@ -93,6 +93,7 @@
       '<div class="pbbody" ' + (rotOpen ? '' : 'hidden') + '>' +
       '<a class="nav ' + (active === 'rot:g' ? 'on' : '') + '" href="#/rotina/gestao">' + ic('brief') + 'Gestão</a>' +
       '<a class="nav ' + (active === 'rot:f' ? 'on' : '') + '" href="#/rotina/forca">' + ic('chat') + 'Força de vendas</a></div>' +
+      '<a class="nav ' + (active === 'org' ? 'on' : '') + '" href="#/organograma">' + ic('org') + 'Organograma</a>' +
       '<div class="grp">Biblioteca</div><a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/biblioteca">' + ic('clip') + 'Modelos e materiais</a>';
     if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
     h += '<div class="spacer"></div>' +
@@ -278,6 +279,100 @@
     S.cal.modal = null; toast('Item excluído.'); calLoad(true); rerenderKeepScroll();
   }
 
+
+  /* ---------- organograma ---------- */
+  var ORG = { data: null, fotos: null, loading: false };
+  function orgAreaCls(a) {
+    var t = norm(a || '');
+    if (t.indexOf('admin') > -1) return 'adm'; if (t.indexOf('comerc') > -1) return 'com'; if (t.indexOf('rh') > -1) return 'rh';
+    if (t === 't.i' || t === 'ti') return 'ti'; if (t.indexOf('dado') > -1) return 'dad'; if (t.indexOf('qualid') > -1) return 'qua'; return 'com';
+  }
+  function orgAv(p, cls) {
+    var f = ORG.fotos && ORG.fotos[p.id];
+    var ini = esc((p.nome || '?').trim().charAt(0).toUpperCase());
+    if (f) return '<div class="' + cls + '" style="background-image:url(data:image/jpeg;base64,' + f + ')"></div>';
+    return '<div class="' + cls + '">' + ini + '</div>';
+  }
+  function vOrganograma() {
+    return layout('org', null, '<div class="view"><div class="orgtop" id="orgtop"></div><div class="orgwrap"><div class="orgstage" id="orgstage"><p class="orgload">Carregando organograma…</p></div></div></div>');
+  }
+  async function orgBind() {
+    var box = document.getElementById('orgstage'); if (!box) return;
+    if (!ORG.data) {
+      var r = await sb.from('org_pessoas').select('*').order('ordem');
+      if (r.error || !r.data || !r.data.length) { box.innerHTML = '<p class="orgload">Não foi possível carregar o organograma agora. Tente de novo em instantes.</p>'; return; }
+      ORG.data = r.data;
+      try {
+        var kr = await sb.from('org_config').select('valor').eq('chave', 'fotos_chave').maybeSingle();
+        var hex = kr.data && kr.data.valor;
+        if (hex) {
+          var resp = await fetch('fotos.bin?v=1'); var buf = new Uint8Array(await resp.arrayBuffer());
+          var kb = new Uint8Array(hex.match(/../g).map(function (h) { return parseInt(h, 16); }));
+          var key = await crypto.subtle.importKey('raw', kb, 'AES-GCM', false, ['decrypt']);
+          var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+          ORG.fotos = JSON.parse(new TextDecoder().decode(pt));
+        }
+      } catch (e) { ORG.fotos = null; }
+    }
+    orgDraw();
+    if (!ORG.bound) { ORG.bound = true; window.addEventListener('resize', function () { if (document.getElementById('orgstage') && document.getElementById('orgsv')) orgLines(); }); }
+  }
+  function orgDraw() {
+    var box = document.getElementById('orgstage'); if (!box) return;
+    var D = ORG.data, by = {};
+    D.forEach(function (p) { (by[p.lider || ''] = by[p.lider || ''] || []).push(p); });
+    function desc(n) { var c = by[n] || [], t = c.length; c.forEach(function (x) { t += desc(x.nome); }); return t; }
+    var socios = D.filter(function (p) { return p.tipo === 'socio'; });
+    function card(p, id) {
+      var n = desc(p.nome), a = p.area || '';
+      return '<div class="orgcard ' + (p.tipo === 'socio' ? 'soc ' : '') + 'a-' + orgAreaCls(a) + '" id="' + id + '">' + orgAv(p, 'oav big') + '<h3>' + esc(p.nome) + '</h3>' +
+        (p.tipo === 'socio' ? '<p>' + esc(p.cargo || '') + '</p>' : '<span class="chip">' + esc(a) + '</span>') +
+        (n ? '<div class="cnt"><b>' + n + '</b><span>no time</span></div>' : '') + '</div>';
+    }
+    function squad(p, id) {
+      var m = by[p.nome] || []; if (!m.length) return '';
+      return '<div class="orgsquad" id="' + id + '"><div class="sh">SQUAD · ' + m.length + '</div><div class="mg">' +
+        m.map(function (x, i) { return '<div class="m">' + orgAv(x, 'oav c' + (i % 4)) + '<span>' + esc(x.nome) + '</span></div>'; }).join('') + '</div></div>';
+    }
+    var h = '<svg class="orgsv" id="orgsv"></svg><div class="orgrow">', ids = [];
+    socios.forEach(function (s, si) {
+      var kids = by[s.nome] || [];
+      h += '<div class="orggrp"><div class="orgpar">' + card(s, 's' + si) + '</div><div class="orgkids">';
+      kids.forEach(function (k, ki) {
+        var id = 'k' + si + '_' + ki, sq = squad(k, 'q' + si + '_' + ki);
+        h += '<div class="orgcol">' + card(k, id) + (sq ? '<div class="orggap"></div>' + sq : '') + '</div>';
+        ids.push([id, sq ? 'q' + si + '_' + ki : null, 's' + si]);
+      });
+      h += '</div></div>';
+    });
+    h += '</div><div class="orgpill" id="orgpill">SÓCIOS</div>';
+    box.innerHTML = h; box._ids = ids;
+    var lid = {}; D.forEach(function (p) { if (p.lider) lid[p.lider] = 1; });
+    var areas = {}; D.forEach(function (p) { if (p.area) areas[p.area] = 1; });
+    document.getElementById('orgtop').innerHTML = '<span class="dot"></span>Organograma · ' + D.length + ' pessoas · ' + Object.keys(lid).length + ' líderes · ' + Object.keys(areas).length + ' áreas';
+    orgLines();
+  }
+  function orgLines() {
+    var box = document.getElementById('orgstage'), sv = document.getElementById('orgsv'); if (!box || !sv) return;
+    var st = box.getBoundingClientRect();
+    function pt(id, side) { var el = document.getElementById(id); if (!el) return null; var r = el.getBoundingClientRect(); return [r.left - st.left + r.width / 2, (side === 'b' ? r.bottom : r.top) - st.top, r]; }
+    sv.setAttribute('width', box.scrollWidth); sv.setAttribute('height', box.scrollHeight);
+    var o = '<defs><linearGradient id="orgg" x1="0" x2="1"><stop offset="0" stop-color="#B8ABF0"/><stop offset="1" stop-color="#8FC4EC"/></linearGradient></defs>';
+    (box._ids || []).forEach(function (t) {
+      var a = pt(t[2], 'b'), b = pt(t[0], 't'); if (!a || !b) return;
+      var m = (a[1] + b[1]) / 2;
+      o += '<path d="M' + a[0] + ' ' + a[1] + ' C ' + a[0] + ' ' + m + ', ' + b[0] + ' ' + m + ', ' + b[0] + ' ' + b[1] + '" fill="none" stroke="url(#orgg)" stroke-width="1.8" opacity=".9"/><circle cx="' + b[0] + '" cy="' + (b[1] - 4) + '" r="3.2" fill="#9D8CE8"/>';
+      if (t[1]) { var c = pt(t[0], 'b'), d = pt(t[1], 't'); if (c && d) o += '<line x1="' + c[0] + '" y1="' + c[1] + '" x2="' + d[0] + '" y2="' + d[1] + '" stroke="#B8ABF0" stroke-width="1.8"/><circle cx="' + d[0] + '" cy="' + (d[1] - 6) + '" r="3.2" fill="#9D8CE8"/>'; }
+    });
+    var s0 = document.getElementById('s0'), s1 = document.getElementById('s1'), pill = document.getElementById('orgpill');
+    if (s0 && s1) {
+      var r0 = s0.getBoundingClientRect(), r1 = s1.getBoundingClientRect(), y = r0.top - st.top + r0.height * 0.42, x0 = r0.right - st.left, x1 = r1.left - st.left;
+      o += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="#CFC8EE" stroke-width="1.5" stroke-dasharray="5 5"/>';
+      if (pill) { pill.style.left = ((x0 + x1) / 2) + 'px'; pill.style.top = y + 'px'; pill.style.display = 'block'; }
+    } else if (pill) pill.style.display = 'none';
+    sv.innerHTML = o;
+  }
+
   /* ---------- rotina ---------- */
   var DSEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
   var ROT_MANHA = [['Check-in', 'Treinamento · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check point', 'Treinamentos · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check out', 'Treinamentos · Bitrix']];
@@ -451,6 +546,7 @@
     else if (p[0] === 'biblioteca') html = vBiblioteca();
     else if (p[0] === 'rotina') html = vRotina(p[1]);
     else if (p[0] === 'calendario') html = vCalendario();
+    else if (p[0] === 'organograma') html = vOrganograma();
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
     else html = vHome();
@@ -458,6 +554,7 @@
     app.innerHTML = html;
     window.scrollTo(0, 0);
     if (!p.length) bindSearch();
+    if (p[0] === 'organograma') orgBind();
     if (p[0] === 'situacao' && sit(p[1])) track(p[1]);
   }
   function track(id) {
