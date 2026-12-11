@@ -272,3 +272,19 @@ revoke all on public.estrategias from authenticated;
 grant select on public.estrategias to authenticated;
 alter table public.situacoes add column if not exists estrategia text references public.estrategias(id) on update cascade on delete set null;
 -- as 9 estratégias foram inseridas pelo SQL Editor (nomes e ordem em public.estrategias)
+
+
+-- Repositório: links de sites e sistemas (abrem em nova aba)
+create table if not exists public.repo_links (
+  id serial primary key,
+  grupo text not null check (grupo in ('vpn','fora')),
+  nome text not null,
+  url text not null,
+  ordem int not null default 0
+);
+alter table public.repo_links enable row level security;
+drop policy if exists repo_links_ler on public.repo_links;
+create policy repo_links_ler on public.repo_links for select to authenticated using (true);
+revoke all on public.repo_links from anon, authenticated;
+grant select on public.repo_links to authenticated;
+revoke all on sequence public.repo_links_id_seq from anon, authenticated;

@@ -10,7 +10,7 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
 
-  var S = { booted: false, user: null, situacoes: [], categorias: [], estrategias: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
+  var S = { booted: false, user: null, situacoes: [], categorias: [], estrategias: [], links: [], etapas: [], counts: {}, draft: null, openSet: {}, q: '', act: 0, loginMsg: '', loginEmail: '', busy: false, loadError: '' };
 
   /* ---------- utilitários ---------- */
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -54,20 +54,23 @@
       sb.from('etapas').select('*').order('n'),
       sb.from('situacoes').select('*').order('ordem').order('titulo'),
       sb.rpc('contagem_consultas'),
-      sb.from('estrategias').select('*').order('ordem')
+      sb.from('estrategias').select('*').order('ordem'),
+      sb.from('repo_links').select('*').order('ordem')
     ]);
+    var linkR = r.pop();
     var estR = r.pop();
     for (var i = 0; i < r.length; i++) if (r[i].error) throw r[i].error;
     if (!r[0].data) { var e = new Error('perfil não encontrado'); e.perfil = true; throw e; }
     S.user = r[0].data;
     S.estrategias = (estR && estR.data) || [];
+    S.links = (linkR && linkR.data) || [];
     S.categorias = r[1].data || [];
     S.etapas = r[2].data || [];
     S.situacoes = r[3].data || [];
     S.counts = {};
     (r[4].data || []).forEach(function (x) { S.counts[x.situacao_id] = Number(x.total); });
   }
-  function resetState() { S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
+  function resetState() { S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.links = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
 
   /* ---------- peças ---------- */
   function sidebar(active, sub) {
@@ -102,7 +105,7 @@
       '<a class="nav ' + (active === 'rot:g' ? 'on' : '') + '" href="#/rotina/gestao">' + ic('brief') + 'Gestão</a>' +
       '<a class="nav ' + (active === 'rot:f' ? 'on' : '') + '" href="#/rotina/forca">' + ic('chat') + 'Força de vendas</a></div>' +
       '<a class="nav ' + (active === 'org' ? 'on' : '') + '" href="#/organograma">' + ic('org') + 'Organograma</a>' +
-      '<div class="grp">Biblioteca</div><a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/biblioteca">' + ic('clip') + 'Modelos e materiais</a>';
+      '<a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/repositorio">' + ic('clip') + 'Repositório</a>';
     if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
     h += '<div class="spacer"></div>' +
       '<div class="user"><a href="#/conta" title="Minha conta"><div class="avatar" style="' + (isEditor() ? 'background:var(--mint)' : '') + '">' + esc((S.user.nome || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(S.user.nome) + '</b><span>' + papelLabel('Editor') + '</span></div></a><button class="out" data-act="logout">Sair</button></div>' +
@@ -112,7 +115,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/biblioteca', 'clip', 'Biblioteca', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -493,12 +496,31 @@
     return layout(qual === 'gestao' ? 'rot:g' : 'rot:f', null, '<div class="view">' + topbar() + inner + '</div>');
   }
 
-  function vBiblioteca() {
+  function lkCard(l, i) {
+    var d = ''; try { d = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) { d = l.url; }
+    return '<a class="lk" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((l.nome + ' ' + d).toLowerCase()) + '"><span class="lkav c' + (i % 4) + '">' + esc(l.nome.charAt(0).toUpperCase()) + '</span><span class="lkt"><b>' + esc(l.nome) + '</b><small>' + esc(d) + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
+  }
+  function lkSec(t, arr, tag) {
+    if (!arr.length) return '';
+    return '<div class="lsec"><div class="lsh"><b>' + t + '</b><span class="cnt">' + arr.length + '</span>' + (tag || '') + '</div><div class="lgrid">' + arr.map(lkCard).join('') + '</div></div>';
+  }
+  function vRepositorio() {
+    var vpn = S.links.filter(function (l) { return l.grupo === 'vpn'; }), fora = S.links.filter(function (l) { return l.grupo === 'fora'; });
     var rows = [];
     S.situacoes.forEach(function (s) { (s.materiais || []).forEach(function (m) { rows.push({ m: m, s: s }); }); });
-    var h = rows.map(function (r, i) { return '<a class="row" href="#/situacao/' + esc(r.s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(r.m.tipo === 'Case' ? 'star' : 'file') + '</div><div><b>' + esc(r.m.titulo) + '</b><small>' + esc(r.m.tipo) + ' · usado em “' + esc(r.s.titulo) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') || '<p class="sub">Nenhum material cadastrado ainda.</p>';
-    return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Modelos e materiais</h1><p class="sub">Tudo o que está ligado a alguma situação.</p><div class="list stag">' + h + '</div></div>');
+    var mh = rows.length ? '<div class="list stag">' + rows.map(function (r, i) { return '<a class="row" href="#/situacao/' + esc(r.s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(r.m.tipo === 'Case' ? 'star' : 'file') + '</div><div><b>' + esc(r.m.titulo) + '</b><small>' + esc(r.m.tipo) + ' · usado em “' + esc(r.s.titulo) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') + '</div>' : '<p class="empty">Nenhum material cadastrado ainda.</p>';
+    return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1><p class="sub">Links de sistemas e sites de consulta. Cada um abre numa nova aba.</p>' +
+      '<label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
+      '<div id="lkwrap">' + lkSec('Rede Vivo (VPN)', vpn, '<span class="vpn">VPN</span>') + lkSec('Fora Rede Vivo', fora) + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div>' +
+      '<div class="lsec"><div class="lsh"><b>Materiais</b></div>' + mh + '</div></div>');
   }
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'lksearch') return;
+    var q = e.target.value.trim().toLowerCase(), n = 0;
+    document.querySelectorAll('#lkwrap .lk').forEach(function (a) { var ok = !q || a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
+    document.querySelectorAll('#lkwrap .lsec').forEach(function (g) { g.hidden = !g.querySelector('.lk:not([hidden])'); });
+    var no = document.getElementById('lknone'); if (no) no.hidden = n > 0;
+  });
 
   function vConta() {
     var inner = '<div class="view">' + topbar('') + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Minha conta</h1>' +
@@ -601,7 +623,7 @@
     else if (p[0] === 'estrategia') html = vEstrategia(p[1], p[2]);
     else if (p[0] === 'etapas') html = vEtapas();
     else if (p[0] === 'etapa') html = vEtapa(p[1]);
-    else if (p[0] === 'biblioteca') html = vBiblioteca();
+    else if (p[0] === 'repositorio' || p[0] === 'biblioteca') html = vRepositorio();
     else if (p[0] === 'rotina') html = vRotina(p[1]);
     else if (p[0] === 'calendario') html = vCalendario();
     else if (p[0] === 'organograma') html = vOrganograma();
