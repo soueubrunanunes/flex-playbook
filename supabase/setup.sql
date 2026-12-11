@@ -250,3 +250,15 @@ create policy eventos_alterar on public.eventos for update to authenticated usin
 create policy eventos_apagar on public.eventos for delete to authenticated using (public.eh_gestao());
 grant select, insert, update, delete on public.eventos to authenticated;
 grant execute on function public.eh_gestao() to authenticated;
+
+-- ===== Organograma =====
+-- Dados das pessoas (inseridos à parte, pelo SQL Editor) e a chave que abre fotos.bin (guardada só no banco).
+create table if not exists public.org_pessoas(id text primary key,nome text not null,area text,cargo text,tipo text not null check (tipo in ('socio','lider','membro')),lider text,ordem int not null);
+create table if not exists public.org_config(chave text primary key,valor text not null);
+alter table public.org_pessoas enable row level security;
+alter table public.org_config enable row level security;
+create policy org_pessoas_ver on public.org_pessoas for select to authenticated using (true);
+create policy org_config_ver on public.org_config for select to authenticated using (true);
+revoke all on public.org_pessoas, public.org_config from anon;
+revoke all on public.org_pessoas, public.org_config from authenticated;
+grant select on public.org_pessoas, public.org_config to authenticated;
