@@ -317,3 +317,9 @@ create policy repo_materiais_ler on public.repo_materiais for select to authenti
 revoke all on public.repo_materiais from anon, authenticated;
 grant select on public.repo_materiais to authenticated;
 revoke all on sequence public.repo_materiais_id_seq from anon, authenticated;
+
+-- Categorias de cada estratégia (dez/2026): Cadência, Mensagens padrões, Roteiro, Principais objeções, Meta e conversão
+update public.categorias set nome='Principais objeções', icone='shield', ordem=3 where id='objecoes';
+insert into public.categorias (id,nome,icone,ordem) values ('cadencia','Cadência','clock',0),('mensagens','Mensagens padrões','chat',1),('roteiro','Roteiro','file',2),('meta','Meta e conversão','percent',4) on conflict (id) do update set nome=excluded.nome, icone=excluded.icone, ordem=excluded.ordem;
+update public.situacoes set categoria='objecoes' where categoria in ('preco','concorrentes','proposta');
+delete from public.categorias where id in ('preco','concorrentes','proposta');
