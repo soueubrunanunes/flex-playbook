@@ -288,3 +288,20 @@ create policy repo_links_ler on public.repo_links for select to authenticated us
 revoke all on public.repo_links from anon, authenticated;
 grant select on public.repo_links to authenticated;
 revoke all on sequence public.repo_links_id_seq from anon, authenticated;
+
+-- Organograma: data de admissão e trajetória (dados vêm da planilha; os inserts não ficam neste arquivo)
+alter table public.org_pessoas add column if not exists admissao date;
+create table if not exists public.org_trajetoria(
+  id serial primary key,
+  pessoa text not null references public.org_pessoas(id) on delete cascade,
+  data date not null,
+  cargo text not null,
+  tipo text not null check (tipo in ('admissao','subida','troca')),
+  ordem int not null
+);
+alter table public.org_trajetoria enable row level security;
+drop policy if exists org_trajetoria_ver on public.org_trajetoria;
+create policy org_trajetoria_ver on public.org_trajetoria for select to authenticated using (true);
+revoke all on public.org_trajetoria from anon, authenticated;
+grant select on public.org_trajetoria to authenticated;
+revoke all on sequence public.org_trajetoria_id_seq from anon, authenticated;
