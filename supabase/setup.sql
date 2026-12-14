@@ -308,3 +308,12 @@ revoke all on sequence public.org_trajetoria_id_seq from anon, authenticated;
 
 -- Repositório em pastas: categoria de cada link "fora" da rede Vivo
 alter table public.repo_links add column if not exists categoria text;
+
+-- Materiais: links para arquivos do Drive, organizados por pasta/subpasta
+create table if not exists public.repo_materiais (id bigint generated always as identity primary key, pasta text not null, subpasta text, pasta_ordem int not null default 0, nome text not null, url text not null, tipo text not null default 'arq', ordem int not null default 0);
+alter table public.repo_materiais enable row level security;
+drop policy if exists repo_materiais_ler on public.repo_materiais;
+create policy repo_materiais_ler on public.repo_materiais for select to authenticated using (true);
+revoke all on public.repo_materiais from anon, authenticated;
+grant select on public.repo_materiais to authenticated;
+revoke all on sequence public.repo_materiais_id_seq from anon, authenticated;

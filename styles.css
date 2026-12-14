@@ -424,3 +424,14 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .bc b{color:inherit;font-weight:800}
 .back{background:var(--card,#fff);border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;font-weight:700;color:#4B3FA0;cursor:pointer}
 .fd .cnt,.bc .cnt{font-size:12.5px;background:var(--soft);padding:2px 9px;border-radius:999px;color:var(--muted);font-weight:700}
+/* Materiais (Drive) */
+.frl{max-width:900px}.fgs{margin-bottom:6px}
+.fr{display:flex;align-items:center;gap:14px;background:var(--card,#fff);border:1.5px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:10px;text-decoration:none;color:inherit;transition:transform .12s,box-shadow .12s}
+.fr[hidden]{display:none}
+.fr:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(60,40,140,.1)}
+.fr .tp{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.fr .tp.pdf{background:#FDE3E3;color:#C0392B}.fr .tp.xls{background:#DDF3E4;color:#1E8E4E}.fr .tp.vid{background:#E3E9FD;color:#3558C9}.fr .tp.img{background:#FCEBD3;color:#B7791F}.fr .tp.arq{background:#EEE;color:#555}
+.fr .frt{min-width:0;flex:1}.fr .frt b{display:block;font-size:15px;overflow-wrap:anywhere}.fr .frt small{display:block;color:var(--muted);font-size:12.5px}
+.fr .ext{margin-left:auto;width:18px;height:18px;flex:none}
+#mtfold[hidden],#mtres[hidden],.mpanel[hidden],#mthead[hidden],#toppart[hidden]{display:none}
+@media(max-width:600px){.fr{padding:10px 12px}}

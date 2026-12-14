@@ -55,8 +55,10 @@
       sb.from('situacoes').select('*').order('ordem').order('titulo'),
       sb.rpc('contagem_consultas'),
       sb.from('estrategias').select('*').order('ordem'),
-      sb.from('repo_links').select('*').order('ordem')
+      sb.from('repo_links').select('*').order('ordem'),
+      sb.from('repo_materiais').select('*').order('ordem')
     ]);
+    var matR = r.pop();
     var linkR = r.pop();
     var estR = r.pop();
     for (var i = 0; i < r.length; i++) if (r[i].error) throw r[i].error;
@@ -64,13 +66,14 @@
     S.user = r[0].data;
     S.estrategias = (estR && estR.data) || [];
     S.links = (linkR && linkR.data) || [];
+    S.mats = (matR && matR.data) || [];
     S.categorias = r[1].data || [];
     S.etapas = r[2].data || [];
     S.situacoes = r[3].data || [];
     S.counts = {};
     (r[4].data || []).forEach(function (x) { S.counts[x.situacao_id] = Number(x.total); });
   }
-  function resetState() { S.estOpen = {}; S.lastE = ''; S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.links = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
+  function resetState() { S.estOpen = {}; S.lastE = ''; S.user = null; S.situacoes = []; S.categorias = []; S.estrategias = []; S.links = []; S.mats = []; S.etapas = []; S.counts = {}; S.draft = null; S.openSet = {}; S.q = ''; }
 
   /* ---------- peças ---------- */
   function sidebar(active, sub) {
@@ -627,10 +630,62 @@
     }).join('');
     var res = '<div class="lgrid" id="lkres" hidden>' + S.links.map(lkCard).join('') + '</div>';
     return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1><p class="sub">Links de sistemas e sites de consulta. Cada um abre numa nova aba.</p>' +
-      '<label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
-      '<div id="lkwrap">' + fold + panels + res + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div>' +
-      '<div class="lsec"><div class="lsh"><b>Materiais</b></div>' + mh + '</div></div>');
+      '<div id="toppart"><label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
+      '<div id="lkwrap">' + fold + panels + res + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div></div>' +
+      mtHtml(mh, rows.length) + '</div>');
   }
+  function mtTree() {
+    var ps = [], by = {};
+    (S.mats || []).forEach(function (m) {
+      var p = by[m.pasta]; if (!p) { p = by[m.pasta] = { nome: m.pasta, files: [], subs: [], sm: {} }; ps.push(p); }
+      if (m.subpasta) { var sp = p.sm[m.subpasta]; if (!sp) { sp = p.sm[m.subpasta] = { nome: m.subpasta, files: [] }; p.subs.push(sp); } sp.files.push(m); }
+      else p.files.push(m);
+    });
+    return ps;
+  }
+  var MT_TIPO = { pdf: 'PDF', xls: 'XLS', vid: 'VÍDEO', img: 'IMG', arq: 'ARQ' };
+  function mtRow(m) {
+    var t = MT_TIPO[m.tipo] ? m.tipo : 'arq', n = String(m.nome).replace(/\s+$/, '');
+    return '<a class="fr" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((n + ' ' + m.pasta + ' ' + (m.subpasta || '')).toLowerCase()) + '"><span class="tp ' + t + '">' + MT_TIPO[t] + '</span><span class="frt"><b>' + esc(n) + '</b><small>' + esc(m.pasta + (m.subpasta ? ' › ' + m.subpasta : '')) + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
+  }
+  function mtHtml(oldList, hasOld) {
+    var ps = mtTree();
+    var oldH = hasOld ? '<div class="lsec"><div class="lsh"><b>Materiais das situações</b></div>' + oldList + '</div>' : '';
+    if (!ps.length) return '<div id="mthead"><div class="lsec"><div class="lsh"><b>Materiais</b></div>' + (hasOld ? '' : '<p class="empty">Nenhum material cadastrado ainda.</p>') + '</div>' + oldH + '</div>';
+    var tot = function (p) { return p.files.length + p.subs.reduce(function (a, s) { return a + s.files.length; }, 0); };
+    var grid = '<div class="fg" id="mtfold">' + ps.map(function (p, i) {
+      return '<button type="button" class="fd" data-mp="p' + i + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.nome) + '</b>' + (p.subs.length ? '<small>' + p.subs.length + ' subpasta' + (p.subs.length > 1 ? 's' : '') + ' + arquivos</small>' : '') + '</span><span class="cnt">' + tot(p) + '</span></button>';
+    }).join('') + '</div>';
+    var panels = ps.map(function (p, i) {
+      var subs = p.subs.length ? '<div class="fg fgs">' + p.subs.map(function (sp, j) { return '<button type="button" class="fd" data-mp="p' + i + 's' + j + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(sp.nome) + '</b></span><span class="cnt">' + sp.files.length + '</span></button>'; }).join('') + '</div>' : '';
+      var out = '<div class="mpanel" id="mp-p' + i + '" hidden><div class="bc"><button type="button" class="back" data-mp="">← Voltar</button><span>Materiais</span><span>/</span><b>' + esc(p.nome) + '</b><span class="cnt">' + tot(p) + '</span></div>' + subs + '<div class="frl">' + p.files.map(mtRow).join('') + '</div></div>';
+      p.subs.forEach(function (sp, j) {
+        out += '<div class="mpanel" id="mp-p' + i + 's' + j + '" hidden><div class="bc"><button type="button" class="back" data-mp="p' + i + '">← Voltar</button><span>Materiais</span><span>/</span><span>' + esc(p.nome) + '</span><span>/</span><b>' + esc(sp.nome) + '</b><span class="cnt">' + sp.files.length + '</span></div><div class="frl">' + sp.files.map(mtRow).join('') + '</div></div>';
+      });
+      return out;
+    }).join('');
+    return '<div id="mthead"><div class="lsec"><div class="lsh"><b>Materiais</b></div><p class="sub" style="margin:4px 0 0">Cada material abre direto no Drive, numa nova aba.</p>' +
+      '<label class="lsearch" style="margin-top:14px">' + ic('search') + '<input id="mtsearch" type="search" placeholder="Buscar material…" autocomplete="off" aria-label="Buscar material"></label>' +
+      grid + '<div class="frl" id="mtres" hidden>' + (S.mats || []).map(mtRow).join('') + '</div><p class="empty" id="mtnone" hidden>Nenhum material encontrado.</p></div>' + oldH + '</div>' + panels;
+  }
+  function mtShow(id) {
+    var top = document.getElementById('toppart'), head = document.getElementById('mthead'); if (!head) return;
+    if (top) top.hidden = !!id; head.hidden = !!id;
+    document.querySelectorAll('.mpanel').forEach(function (p) { p.hidden = p.id !== 'mp-' + id; });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-mp]') : null; if (!t) return;
+    mtShow(t.getAttribute('data-mp')); window.scrollTo(0, 0);
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'mtsearch') return;
+    var q = e.target.value.trim().toLowerCase(), n = 0, res = document.getElementById('mtres'), f = document.getElementById('mtfold');
+    if (!res || !f) return;
+    f.hidden = !!q; res.hidden = !q;
+    if (!q) { document.getElementById('mtnone').hidden = true; return; }
+    res.querySelectorAll('.fr').forEach(function (a) { var ok = a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
+    document.getElementById('mtnone').hidden = n > 0;
+  });
   function lkShow(i) {
     var f = document.getElementById('lkfold'); if (!f) return;
     f.hidden = i != null;
