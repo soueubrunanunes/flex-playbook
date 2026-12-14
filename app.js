@@ -552,8 +552,8 @@
   }
   var ROT_GESTAO = [
     { h: '09:00', f: '09:50', t: 'Check-in e treinamento', p: 'Alinhar os objetivos do dia, apresentar resultados, reforçar estratégias e realizar treinamentos com a equipe.', k: 'tr' },
-    { h: '10:00', f: '12:00', t: 'Prospecção', p: 'Monitorar a Callix, acompanhar as abordagens e sentar ao lado dos consultores que ainda não realizaram vendas, identificando dificuldades e corrigindo abordagens.', k: 'pr' },
-    { h: '12:00', f: '16:00', t: 'Renovações', p: 'Acompanhar a execução das cadências, garantir os contatos no primeiro dia, ligações no segundo dia e proposta no terceiro dia, verificar se as propostas estão sendo enviadas aos clientes que não responderam nas cadências anteriores.', k: 're' },
+    { h: '10:00', f: '12:00', t: 'Prospecção', p: 'Monitorar a Callix, acompanhar as abordagens e sentar ao lado dos consultores que ainda não realizaram vendas, identificando dificuldades e corrigindo abordagens.', k: 'pr', ini: { t: 'Callix – Prospecção', i: ['PACE', 'Zerou vendas no dia anterior', 'Menor TMA'] } },
+    { h: '12:00', f: '16:00', t: 'Renovações', p: 'Acompanhar a execução das cadências, garantir os contatos no primeiro dia, ligações no segundo dia e proposta no terceiro dia, verificar se as propostas estão sendo enviadas aos clientes que não responderam nas cadências anteriores.', k: 're', ini: { t: 'Renovação', i: ['PACE de renovação', 'Zerou vendas de renovação', 'PACE de aparelhos'] } },
     { zer: true, h: '15:30', f: '16:00' },
     { h: '16:00', f: '17:00', t: 'Prospecção', p: 'Retomar o acompanhamento da Callix, identificar oportunidades e dar atenção individual aos consultores que ainda não venderam.', k: 'pr' },
     { h: '17:00', f: '18:00', t: 'Ligações 1:1', p: 'Acompanhar as ligações | Feedbacks se necessário!', k: 'li' }
@@ -564,7 +564,7 @@
       var on = agora !== null && agora >= mins(b.h) && agora < mins(b.f), tag = on ? '<span class="agora">● Agora</span>' : '';
       if (b.zer) return '<div class="row2"><div class="hr"></div><div class="zer">' + ic('clock') + 'Todos os dias, 15:30 às 16:00 · Reunião dos zerados' + (on ? '<span class="agora2">● Agora</span>' : '') + '</div></div>';
       if (b.k === 'pa') return '<div class="row2"><div class="hr" style="padding-top:9px">' + b.h + '</div><div class="blk k-pa pausa' + (on ? ' now' : '') + '">' + tag + '<b>Pausa</b></div></div>';
-      return '<div class="row2"><div class="hr">' + b.h + '<small>' + b.f + '</small></div><div class="blk k-' + b.k + (on ? ' now' : '') + '">' + tag + '<b>' + esc(b.t) + '</b>' + (b.p ? '<p>' + esc(b.p) + '</p>' : '') + '</div></div>';
+      return '<div class="row2"><div class="hr">' + b.h + '<small>' + b.f + '</small></div><div class="blk k-' + b.k + (on ? ' now' : '') + '">' + tag + '<b>' + esc(b.t) + '</b>' + (b.p ? '<p>' + esc(b.p) + '</p>' : '') + (b.ini ? '<div class="start"><div class="st">' + ic('check') + 'Por onde começar</div><div class="grp"><b>' + esc(b.ini.t) + '</b><div class="chips">' + b.ini.i.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div></div>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function rotSemana() {
