@@ -547,11 +547,11 @@
     return [
       { h: '09:00', f: '09:40', t: ROT_MANHA[d][0], ps: m, s: ROT_MANHA[d][1], k: 'tr' },
       { h: '09:40', f: '09:50', t: 'Pausa', k: 'pa' },
-      { h: '10:00', f: '12:00', t: 'Prospecção – Callix', p: 'Atendimento de clientes da concorrência.', s: 'Callix', k: 'pr' },
+      { h: '10:00', f: '12:00', t: 'Prospecção – Callix', p: 'Atendimento de clientes da concorrência.', k: 'pr' },
       { h: '12:00', f: '15:40', t: 'Renovação – Onvox', p: 'Executar as atividades disponíveis e estratégia liberada no sistema.', k: 're' },
       { zer: true, h: '15:30', f: '16:00' },
       { h: '15:40', f: '15:50', t: 'Pausa', k: 'pa' },
-      { h: '16:00', f: '17:00', t: 'Prospecção – Callix', p: 'Atendimento de clientes da concorrência.', s: 'Callix', k: 'pr' },
+      { h: '16:00', f: '17:00', t: 'Prospecção – Callix', p: 'Atendimento de clientes da concorrência.', k: 'pr' },
       { h: '17:00', f: '18:00', t: 'Onvox', p: 'Executar atividades de Convergência Fixa ou Concorrência MEI.', s: 'Convergência Fixa ou Concorrência MEI', k: 'li' }
     ];
   }
@@ -566,29 +566,43 @@
   function mins(hm) { var x = hm.split(':'); return +x[0] * 60 + +x[1]; }
   function rotBlocos(lista, agora) {
     return '<div class="tl">' + lista.map(function (b) {
-      var on = agora !== null && agora >= mins(b.h) && agora < mins(b.f), tag = on ? '<span class="agora">● Agora</span>' : '';
-      if (b.zer) return '<div class="row2"><div class="hr"></div><div class="zer">' + ic('clock') + 'Todos os dias, 15:30 às 16:00 · Reunião dos zerados' + (on ? '<span class="agora2">● Agora</span>' : '') + '</div></div>';
+      var on = agora !== null && agora >= mins(b.h) && agora < mins(b.f), tag = on ? '<span class="agora">Agora</span>' : '';
+      if (b.zer) return '<div class="row2"><div class="hr"></div><div class="zer">' + ic('clock') + 'Todos os dias, 15:30 às 16:00 · Reunião dos zerados' + (on ? '<span class="agora2">Agora</span>' : '') + '</div></div>';
       if (b.k === 'pa') return '<div class="row2"><div class="hr" style="padding-top:9px">' + b.h + '</div><div class="blk k-pa pausa' + (on ? ' now' : '') + '">' + tag + '<b>Pausa</b></div></div>';
       return '<div class="row2"><div class="hr">' + b.h + '<small>' + b.f + '</small></div><div class="blk k-' + b.k + (on ? ' now' : '') + '">' + tag + '<b>' + esc(b.t) + '</b>' + (b.ps ? b.ps.map(function (x) { return '<p>' + (x[0] ? '<span class="plb">' + esc(x[0]) + ':</span> ' : '') + esc(x[1]) + '</p>'; }).join('') : '') + (b.p ? '<p>' + esc(b.p) + '</p>' : '') + (b.ini ? '<div class="start"><div class="st">' + ic('check') + 'Por onde começar</div><div class="grp"><b>' + esc(b.ini.t) + '</b><div class="chips">' + b.ini.i.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div></div>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
-  function rotSemana() {
+  function rotSemana(hoje, agora) {
     var base = rotConsultor(0).filter(function (b) { return !b.zer; });
-    var h = '<div class="wk"><table><thead><tr><th>Horário</th>' + DSEM.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var h = '<div class="wk"><table><thead><tr><th>Horário</th>' + DSEM.map(function (d, di) { return '<th' + (di === hoje ? ' class="hj"' : '') + '>' + d + '</th>'; }).join('') + '</tr></thead><tbody>';
     base.forEach(function (b, i) {
-      h += '<tr class="k-' + b.k + '"><th>' + b.h + '–' + b.f + '</th>';
+      var ag = agora !== null && agora >= mins(b.h) && agora < mins(b.f);
+      h += '<tr class="k-' + b.k + (ag ? ' ag' : '') + '"><th>' + b.h + '–' + b.f + '</th>';
       for (var d = 0; d < 5; d++) {
         var x = rotConsultor(d).filter(function (y) { return !y.zer; })[i];
-        h += '<td>' + esc(x.t) + (x.s && i !== 3 ? '<small>' + esc(x.s) + '</small>' : '') + '</td>';
+        h += '<td' + (d === hoje ? ' class="hj"' : '') + '>' + esc(x.t) + (x.s && i !== 3 ? '<small>' + esc(x.s) + '</small>' : '') + '</td>';
       }
       h += '</tr>';
     });
     return h + '</tbody></table></div><p class="rnote">Todos os dias, 15:30 às 16:00 · Reunião dos zerados. Renovação – Onvox: executar as atividades disponíveis e a estratégia liberada no sistema.</p>';
   }
+  function rotKey() {
+    var n = new Date(), dw = n.getDay(), am = n.getHours() * 60 + n.getMinutes();
+    if (dw < 1 || dw > 5) return 'x';
+    var all = [].concat(rotConsultor(dw - 1), ROT_GESTAO), k = [];
+    all.forEach(function (b, i) { if (am >= mins(b.h) && am < mins(b.f)) k.push(i); });
+    return dw + ':' + k.join(',');
+  }
+  setInterval(function () {
+    if (document.hidden || !S.user || location.hash.indexOf('#/rotina') !== 0) return;
+    if (rotKey() !== S.rotKey) rerenderKeepScroll();
+  }, 20000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.user && location.hash.indexOf('#/rotina') === 0 && rotKey() !== S.rotKey) rerenderKeepScroll(); });
   function vRotina(qual) {
     if (qual !== 'gestao' && qual !== 'forca') { go('#/rotina/forca'); return ''; }
     var now = new Date(), dow = now.getDay(), hoje = dow >= 1 && dow <= 5 ? dow - 1 : -1, agoraMin = now.getHours() * 60 + now.getMinutes();
     if (S.rotDia === undefined) S.rotDia = hoje >= 0 ? hoje : 0;
+    S.rotKey = rotKey();
     var inner;
     if (qual === 'gestao') {
       inner = '<div class="crumb" style="margin-top:14px">Rotina › <b>Gestão</b></div><h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Gestão</h1><p class="sub">O dia do supervisor, hora a hora.</p>' + rotBlocos(ROT_GESTAO, hoje >= 0 ? agoraMin : null);
@@ -599,7 +613,7 @@
       if (modo === 'dia') {
         inner += '<div class="days">' + DSEM.map(function (d, i) { return '<button class="' + (S.rotDia === i ? 'on' : '') + '" data-act="rot-dia" data-i="' + i + '">' + d + '<small>' + (i === hoje ? 'Hoje' : esc(ROT_MANHA[i][0].split(' ')[0] === 'Treinamentos' ? 'Treinamentos' : ROT_MANHA[i][0])) + '</small></button>'; }).join('') + '</div>' +
           rotBlocos(rotConsultor(S.rotDia), S.rotDia === hoje ? agoraMin : null);
-      } else inner += rotSemana();
+      } else inner += rotSemana(hoje, hoje >= 0 ? agoraMin : null);
     }
     return layout(qual === 'gestao' ? 'rot:g' : 'rot:f', null, '<div class="view">' + topbar() + inner + '</div>');
   }
@@ -801,6 +815,7 @@
     if (!S.booted) { app.innerHTML = vLoading(); return; }
     var h = location.hash.replace(/^#/, '') || '/';
     var p = h.split('/').filter(Boolean);
+    if (p[0] !== 'rotina') S.rotDia = undefined;
     if (!S.user) {
       if (S.loadError) { app.innerHTML = vLoadError(); return; }
       if (p[0] !== 'login') { location.hash = '#/login'; return; }
