@@ -393,3 +393,21 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .sbsub2>a.on{background:var(--surface);box-shadow:0 2px 8px rgba(110,95,200,.12)}.sbsub2>a.on .cnt{background:var(--lav);color:var(--icon)}
 @media (min-width:981px){body:not(.menu) .sb .pbtn.inpb{background:var(--lav)}}
 @media (min-width:981px){.sb>*{flex-shrink:0}}
+
+/* painel da pessoa no organograma */
+.opn{position:fixed;right:0;top:88px;bottom:0;border-top-left-radius:24px;width:min(470px,100vw);background:#fff;box-shadow:-18px 0 50px rgba(37,33,79,.22);padding:26px;overflow-y:auto;z-index:40;animation:opin .25s ease}
+@keyframes opin{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.opx{position:absolute;right:14px;top:10px;font-size:26px;line-height:1;color:#9A96BC;width:36px;height:36px;border-radius:10px;border:0;background:transparent;cursor:pointer}.opx:hover{background:#F1EEFB}
+.ohd{display:flex;gap:18px;align-items:center;margin-right:28px}.ohd .oav.big{width:84px;height:84px;flex:none;border-width:3px}.ohd h2{margin:0;font-size:24px;font-weight:800;line-height:1.15}.ohd p{margin:3px 0 6px;color:#6B6890;font-size:15px}.ohd small{font-size:11px;letter-spacing:1.2px;font-weight:800;color:#7C6BE0}
+.otabs{display:flex;background:#F1EEFB;border-radius:14px;padding:5px;margin:20px 0 14px}.otabs button{flex:1;padding:10px;border-radius:10px;border:0;background:transparent;font-family:inherit;font-size:14.5px;font-weight:700;color:#6B6890;cursor:pointer}.otabs button.on{background:#7C6BE0;color:#fff}
+.ochips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.ochips span{font-size:10.5px;font-weight:800;letter-spacing:.6px;border-radius:999px;padding:5px 11px;border:1.5px solid}.ochips .c1{color:#6A58D2;background:#EFEBFC;border-color:#CFC6F6}.ochips .c2{color:#2E8F63;background:#E3F6EC;border-color:#B7E4CC}.ochips .c3{color:#B2478A;background:#FBE9F3;border-color:#F0C3DC}
+.og{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.otabs+.ochips+.og,.otabs~.og{margin-top:0}.ok{border-radius:16px;padding:12px 14px;border:1.5px solid}.ok small{font-size:10px;letter-spacing:1.1px;font-weight:800;color:#6B6890}.ok b{display:block;font-size:26px;font-weight:800;margin-top:4px}
+.og .ok:only-child,.ohd+.og .ok b{font-size:20px}
+.k1{background:#F1EEFB;border-color:#DCD5F8}.k1 b{color:#6A58D2}.k2{background:#E9F8F0;border-color:#C5EBD7}.k2 b{color:#2E8F63}.k3{background:#FFF6E0;border-color:#F4DFA6}.k3 b{color:#C58A0A}.k4{background:#E6F6FB;border-color:#BFE6F2}.k4 b{color:#1B9CC0}
+.opn h4{font-size:11px;letter-spacing:1.3px;color:#6B6890;margin:18px 0 10px;font-weight:800}
+.otl{position:relative;padding-left:28px}.otl:before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:#DCD5F8}.oev{position:relative;margin-bottom:14px}.odt{position:absolute;left:-27px;top:3px;width:14px;height:14px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #DCD5F8}.odt.a{background:#8C7AE6}.odt.s{background:#4CC38A}.odt.t{background:#3CB9D9}
+.oev b{font-size:15.5px}.oatual{font-style:normal;font-size:10px;font-weight:800;color:#2E8F63;background:#E3F6EC;border:1.5px solid #B7E4CC;border-radius:8px;padding:2px 7px;margin-left:8px}
+.otag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.8px;border-radius:8px;padding:3px 8px;margin:5px 0 3px}.otag.a{background:#EFEBFC;color:#6A58D2}.otag.s{background:#E3F6EC;color:#2E8F63}.otag.t{background:#E6F6FB;color:#1B9CC0}.oev small{color:#6B6890;font-size:13px}
+.obar{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;margin-bottom:9px;font-size:13px}.otr{height:8px;border-radius:9px;background:#EEEBF8}.otr i{display:block;height:8px;border-radius:9px}.obar b{text-align:right}
+.oteam{display:flex;flex-direction:column;gap:8px}.otm{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:14px;background:#FBFAFF;border:1.5px solid #E4DFF8}.otm .oav{width:38px;height:38px;flex:none}.otm span{display:flex;flex-direction:column}.otm b{font-size:14.5px}.otm small{color:#6B6890;font-size:12.5px}.oempty{color:#6B6890}
+@media (max-width:980px){.opn{padding:20px;z-index:60;top:0;border-radius:0}}

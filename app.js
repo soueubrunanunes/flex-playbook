@@ -344,6 +344,7 @@
       var r = await sb.from('org_pessoas').select('*').order('ordem');
       if (r.error || !r.data || !r.data.length) { box.innerHTML = '<p class="orgload">Não foi possível carregar o organograma agora. Tente de novo em instantes.</p>'; return; }
       ORG.data = r.data;
+      try { var tr = await sb.from('org_trajetoria').select('*').order('pessoa').order('ordem'); ORG.traj = {}; (tr.data || []).forEach(function (t) { (ORG.traj[t.pessoa] = ORG.traj[t.pessoa] || []).push(t); }); } catch (e) { ORG.traj = {}; }
       try {
         var kr = await sb.from('org_config').select('valor').eq('chave', 'fotos_chave').maybeSingle();
         var hex = kr.data && kr.data.valor;
@@ -416,14 +417,77 @@
     if (p.tipo === 'socio') q('.orgcard:not(.soc)').forEach(function (e) { var l = by[e.getAttribute('data-pid')]; if (l && l.lider === p.nome) { e.classList.add('on'); q('.orgln[data-lid="' + l.id + '"]').forEach(function (x) { x.classList.add('hl'); }); } });
     if (p.tipo === 'lider') q('.orgsquad[data-lid="' + p.id + '"] .m').forEach(function (e) { e.classList.add('on'); });
   }
+  /* ---------- painel da pessoa (clique no organograma) ---------- */
+  function odate(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function omonths(a, b) { var m = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); if (b.getDate() < a.getDate()) m--; return Math.max(0, m); }
+  function odur(m) {
+    if (m < 1) return 'menos de 1 mês';
+    var y = Math.floor(m / 12), r = m % 12, t = [];
+    if (y) t.push(y + (y === 1 ? ' ano' : ' anos'));
+    if (r) t.push(r + (r === 1 ? ' mês' : ' meses'));
+    return t.join(' e ');
+  }
+  function ofmt(d) { var p = String(d).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function orgPanel(id, keep) {
+    var old = document.getElementById('orgpanel');
+    if (!id || !ORG.data) { if (old) old.remove(); ORG.pid = null; return; }
+    var by = {}; ORG.data.forEach(function (p) { by[p.id] = p; });
+    var p = by[id]; if (!p) { if (old) old.remove(); return; }
+    if (ORG.pid !== id && !keep) ORG.tab = 'tr';
+    ORG.pid = id;
+    var now = new Date(), tr = (ORG.traj && ORG.traj[id]) || [], sup = tr.length > 1;
+    var meses = p.admissao ? omonths(odate(p.admissao), now) : null;
+    var kids = ORG.data.filter(function (x) { return x.lider === p.nome; });
+    function nteam(n) { var c = ORG.data.filter(function (x) { return x.lider === n; }), t = c.length; c.forEach(function (x) { t += nteam(x.nome); }); return t; }
+    var cls = 'a-' + orgAreaCls(p.area || '');
+    var h = '<div class="ohd">' + orgAv(p, 'oav big') + '<div><h2>' + esc(p.nome) + '</h2>';
+    if (sup) h += '<p>' + esc(tr[tr.length - 1].cargo) + '</p><small>' + esc((p.area || '').toUpperCase()) + (nteam(p.nome) ? ' · ' + nteam(p.nome) + ' NO TIME' : '') + '</small>';
+    else if (p.tipo === 'socio') h += '<p>' + esc(p.cargo || '') + '</p><small>' + esc((p.area || '').toUpperCase()) + '</small>';
+    else h += (p.tipo === 'membro' && p.lider ? '<p>Equipe de ' + esc(p.lider) + '</p>' : '') + '<small>' + esc((p.area || '').toUpperCase()) + '</small>';
+    h += '</div></div>';
+    if (!sup) {
+      h += '<div class="og">' + '<div class="ok k1"><small>ÁREA</small><b>' + esc(p.area || '—') + '</b></div>' + (meses !== null ? '<div class="ok k2"><small>TEMPO DE CASA</small><b>' + odur(meses) + '</b></div>' : '') + '</div>';
+    } else {
+      var ev = tr.map(function (t) { return { t: t, d: odate(t.data) }; });
+      var promo = ev.length - 1, last = ev[ev.length - 1];
+      var desde = omonths(last.d, now), media = promo ? omonths(ev[0].d, last.d) / promo : null;
+      var y = Math.floor(meses / 12), r = meses % 12;
+      var tab = ORG.tab === 'eq' ? 'eq' : 'tr';
+      h += '<div class="otabs" role="tablist"><button role="tab" data-otab="tr" class="' + (tab === 'tr' ? 'on' : '') + '" aria-selected="' + (tab === 'tr') + '">Trajetória</button><button role="tab" data-otab="eq" class="' + (tab === 'eq' ? 'on' : '') + '" aria-selected="' + (tab === 'eq') + '">Equipe</button></div>';
+      if (tab === 'tr') {
+        h += '<div class="ochips"><span class="c1">' + (y ? y + 'A ' : '') + r + 'M DE CASA</span><span class="c2">' + promo + (promo === 1 ? ' PROMOÇÃO' : ' PROMOÇÕES') + '</span><span class="c3">SUPERVISÃO POR PROMOÇÃO INTERNA</span></div>' +
+          '<div class="og"><div class="ok k1"><small>TEMPO DE CASA</small><b>' + meses + ' m</b></div><div class="ok k2"><small>PROMOÇÕES</small><b>' + promo + '</b></div><div class="ok k3"><small>DESDE A ÚLTIMA</small><b>' + desde + ' m</b></div><div class="ok k4"><small>MÉDIA ENTRE PROMOÇÕES</small><b>' + (media === null ? '—' : (Math.round(media * 10) / 10).toString().replace('.', ',') + ' m') + '</b></div></div>' +
+          '<h4>HISTÓRIA NA EMPRESA</h4><div class="otl">';
+        var lbl = { admissao: 'ADMISSÃO', subida: 'SUBIDA DE NÍVEL', troca: 'TROCA DE CARGO' }, kc = { admissao: 'a', subida: 's', troca: 't' }, perm = [];
+        ev.forEach(function (e, i) {
+          var nx = ev[i + 1] ? ev[i + 1].d : now, m = omonths(e.d, nx); perm.push(m);
+          h += '<div class="oev"><span class="odt ' + kc[e.t.tipo] + '"></span><b>' + esc(e.t.cargo) + '</b>' + (i === ev.length - 1 ? '<i class="oatual">ATUAL</i>' : '') + '<div><span class="otag ' + kc[e.t.tipo] + '">' + lbl[e.t.tipo] + '</span></div><small>' + ofmt(e.t.data) + (i ? ' · +' + omonths(ev[i - 1].d, e.d) + ' m desde o anterior' : '') + ' · ' + m + ' m no cargo</small></div>';
+        });
+        var mx = Math.max.apply(null, perm.concat([1])), cor = ['#8C7AE6', '#3CB9D9', '#4CC38A', '#F2B93B', '#E86AA8', '#7C6BE0'];
+        h += '</div><h4>TEMPO EM CADA CARGO</h4>';
+        ev.forEach(function (e, i) { h += '<div class="obar"><span>' + esc(e.t.cargo) + '</span><div class="otr"><i style="width:' + Math.max(3, perm[i] / mx * 100) + '%;background:' + cor[i % cor.length] + '"></i></div><b>' + perm[i] + ' m</b></div>'; });
+      } else {
+        h += '<h4>EQUIPE · ' + kids.length + '</h4><div class="oteam">' + (kids.length ? kids.map(function (k) { var mm = k.admissao ? odur(omonths(odate(k.admissao), now)) : ''; return '<div class="otm">' + orgAv(k, 'oav') + '<span><b>' + esc(k.nome) + '</b><small>' + mm + '</small></span></div>'; }).join('') : '<p class="oempty">Sem pessoas no time.</p>') + '</div>';
+      }
+    }
+    var html = '<button class="opx" data-opx aria-label="Fechar">×</button>' + h;
+    if (!old) { old = document.createElement('aside'); old.id = 'orgpanel'; old.className = 'opn'; old.setAttribute('role', 'dialog'); old.setAttribute('aria-label', 'Detalhes da pessoa'); document.body.appendChild(old); }
+    old.className = 'opn ' + cls; old.innerHTML = html;
+  }
   document.addEventListener('click', function (e) {
     var box = document.getElementById('orgstage'); if (!box || !box.contains(e.target) && !e.target.closest('.orgwrap')) return;
     var el = e.target.closest('[data-pid]');
     if (el && box.contains(el)) { var id = el.getAttribute('data-pid'); orgSel(ORG.sel === id ? null : id); } else orgSel(null);
+    orgPanel(ORG.sel);
+  });
+  document.addEventListener('click', function (e) {
+    var pn = e.target.closest && e.target.closest('#orgpanel'); if (!pn) return;
+    if (e.target.closest('[data-opx]')) { orgSel(null); orgPanel(null); return; }
+    var t = e.target.closest('[data-otab]'); if (t) { ORG.tab = t.getAttribute('data-otab'); orgPanel(ORG.sel, true); }
   });
   document.addEventListener('keydown', function (e) {
     if (!document.getElementById('orgstage')) return;
-    if (e.key === 'Escape' && ORG.sel) orgSel(null);
+    if (e.key === 'Escape' && ORG.sel) { orgSel(null); orgPanel(null); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-pid]')) { e.preventDefault(); e.target.click(); }
   });
   function orgZoom(z) {
@@ -639,6 +703,7 @@
   function render() {
     var app = document.getElementById('app');
     document.body.classList.remove('menu'); HV.lock = true;
+    var opn = document.getElementById('orgpanel'); if (opn) opn.remove(); ORG.pid = null; ORG.sel = null;
     if (!S.booted) { app.innerHTML = vLoading(); return; }
     var h = location.hash.replace(/^#/, '') || '/';
     var p = h.split('/').filter(Boolean);
