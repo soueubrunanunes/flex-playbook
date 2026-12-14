@@ -305,3 +305,6 @@ create policy org_trajetoria_ver on public.org_trajetoria for select to authenti
 revoke all on public.org_trajetoria from anon, authenticated;
 grant select on public.org_trajetoria to authenticated;
 revoke all on sequence public.org_trajetoria_id_seq from anon, authenticated;
+
+-- Repositório em pastas: categoria de cada link "fora" da rede Vivo
+alter table public.repo_links add column if not exists categoria text;

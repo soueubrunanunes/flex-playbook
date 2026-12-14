@@ -599,26 +599,56 @@
     var d = ''; try { d = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) { d = l.url; }
     return '<a class="lk" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((l.nome + ' ' + d).toLowerCase()) + '"><span class="lkav c' + (i % 4) + '">' + esc(l.nome.charAt(0).toUpperCase()) + '</span><span class="lkt"><b>' + esc(l.nome) + '</b><small>' + esc(d) + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
   }
-  function lkSec(t, arr, tag) {
-    if (!arr.length) return '';
-    return '<div class="lsec"><div class="lsh"><b>' + t + '</b><span class="cnt">' + arr.length + '</span>' + (tag || '') + '</div><div class="lgrid">' + arr.map(lkCard).join('') + '</div></div>';
-  }
+  var LK_CATS = [
+    ['Consultas de empresa e número', 'Receita, Sintegra, JUCESP…'],
+    ['Sistemas da Flex', 'Bitrix24, Ontime, Neosales…'],
+    ['Vivo e treinamentos', 'Portal Info B2B, MVE, Trakin…'],
+    ['Concorrência e comparação', 'Claro, Meu TIM, TudoCelular'],
+    ['Ferramentas do dia a dia', 'ChatGPT, Google Maps, Correios…']
+  ];
+  var LK_FOLDER = '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9c.6 0 1.2.3 1.6.8L12 6h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
   function vRepositorio() {
-    var vpn = S.links.filter(function (l) { return l.grupo === 'vpn'; }), fora = S.links.filter(function (l) { return l.grupo === 'fora'; });
+    var pastas = [], vpn = S.links.filter(function (l) { return l.grupo === 'vpn'; }), fora = S.links.filter(function (l) { return l.grupo === 'fora'; });
+    if (vpn.length) pastas.push({ t: 'Rede Vivo (VPN)', d: vpn.map(function (l) { return l.nome; }).join(', '), arr: vpn, vpn: true });
+    LK_CATS.forEach(function (c) {
+      var arr = fora.filter(function (l) { return l.categoria === c[0]; });
+      if (arr.length) pastas.push({ t: c[0], d: c[1], arr: arr });
+    });
+    var outros = fora.filter(function (l) { return !LK_CATS.some(function (c) { return c[0] === l.categoria; }); });
+    if (outros.length) pastas.push({ t: 'Outros', d: outros.slice(0, 3).map(function (l) { return l.nome; }).join(', '), arr: outros });
     var rows = [];
     S.situacoes.forEach(function (s) { (s.materiais || []).forEach(function (m) { rows.push({ m: m, s: s }); }); });
     var mh = rows.length ? '<div class="list stag">' + rows.map(function (r, i) { return '<a class="row" href="#/situacao/' + esc(r.s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(r.m.tipo === 'Case' ? 'star' : 'file') + '</div><div><b>' + esc(r.m.titulo) + '</b><small>' + esc(r.m.tipo) + ' · usado em “' + esc(r.s.titulo) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') + '</div>' : '<p class="empty">Nenhum material cadastrado ainda.</p>';
+    var fold = '<div class="fg" id="lkfold">' + pastas.map(function (p, i) {
+      return '<button type="button" class="fd" data-lkp="' + i + '"><span class="fi' + (p.vpn ? ' v' : '') + '">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.t) + '</b><small>' + esc(p.d) + '</small></span><span class="cnt">' + p.arr.length + '</span></button>';
+    }).join('') + '</div>';
+    var panels = pastas.map(function (p, i) {
+      return '<div class="lpanel" id="lkp' + i + '" hidden><div class="bc"><button type="button" class="back" data-lkback>← Voltar</button><span>Repositório</span><span>/</span><b>' + esc(p.t) + '</b><span class="cnt">' + p.arr.length + '</span>' + (p.vpn ? '<span class="vpn">VPN</span>' : '') + '</div><div class="lgrid">' + p.arr.map(lkCard).join('') + '</div></div>';
+    }).join('');
+    var res = '<div class="lgrid" id="lkres" hidden>' + S.links.map(lkCard).join('') + '</div>';
     return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1><p class="sub">Links de sistemas e sites de consulta. Cada um abre numa nova aba.</p>' +
       '<label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
-      '<div id="lkwrap">' + lkSec('Rede Vivo (VPN)', vpn, '<span class="vpn">VPN</span>') + lkSec('Fora Rede Vivo', fora) + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div>' +
+      '<div id="lkwrap">' + fold + panels + res + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div>' +
       '<div class="lsec"><div class="lsh"><b>Materiais</b></div>' + mh + '</div></div>');
   }
+  function lkShow(i) {
+    var f = document.getElementById('lkfold'); if (!f) return;
+    f.hidden = i != null;
+    document.querySelectorAll('#lkwrap .lpanel').forEach(function (p) { p.hidden = String(p.id) !== 'lkp' + i; });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-lkp],[data-lkback]') : null; if (!t) return;
+    if (t.hasAttribute('data-lkback')) lkShow(null); else { lkShow(t.getAttribute('data-lkp')); window.scrollTo(0, 0); }
+  });
   document.addEventListener('input', function (e) {
     if (!e.target || e.target.id !== 'lksearch') return;
-    var q = e.target.value.trim().toLowerCase(), n = 0;
-    document.querySelectorAll('#lkwrap .lk').forEach(function (a) { var ok = !q || a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
-    document.querySelectorAll('#lkwrap .lsec').forEach(function (g) { g.hidden = !g.querySelector('.lk:not([hidden])'); });
-    var no = document.getElementById('lknone'); if (no) no.hidden = n > 0;
+    var q = e.target.value.trim().toLowerCase(), n = 0, res = document.getElementById('lkres'), f = document.getElementById('lkfold');
+    if (!res || !f) return;
+    if (!q) { res.hidden = true; lkShow(null); document.getElementById('lknone').hidden = true; return; }
+    f.hidden = true; document.querySelectorAll('#lkwrap .lpanel').forEach(function (p) { p.hidden = true; });
+    res.hidden = false;
+    res.querySelectorAll('.lk').forEach(function (a) { var ok = a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
+    document.getElementById('lknone').hidden = n > 0;
   });
 
   function vConta() {
