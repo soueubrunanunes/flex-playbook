@@ -81,14 +81,15 @@
       '<div class="brand brandB"><img class="brandlogo" src="logo-flex.png" alt="Flex Soluções"><div class="brandrow"><div class="logo" title="' + esc(S.user.nome) + '">' + esc((S.user.nome || S.user.email || '?').trim().charAt(0).toUpperCase()) + '</div><span>Portal Flex</span></div></div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
       '<a class="nav ' + (active === 'cal' ? 'on' : '') + '" href="#/calendario">' + ic('cal') + 'Calendário</a>';
-    var inPb = /^cat:|^etapas$|^home$|^est:/.test(active) || !!sub;
+    var inPb = /^cat:|^etapas$|^home$|^book$|^est:/.test(active) || !!sub;
     var pbOpen = S.pbOpen === undefined ? inPb : S.pbOpen;
     var rotOpen = S.rotOpen === undefined ? /^rot:/.test(active) : S.rotOpen;
     var curE = (/^est:/.test(active) ? active.split(':')[1] : (sub && sub.estrategia)) || '';
     var curC = /^est:[^:]+:/.test(active) ? active.split(':')[2] : '';
     h += '<button class="nav pbtn ' + (inPb && !pbOpen ? 'on' : '') + (inPb ? ' inpb' : '') + '" data-act="toggle-pb" aria-expanded="' + (pbOpen ? 'true' : 'false') + '">' + ic('book') + 'Playbook<span class="chev ' + (pbOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
       '<div class="pbbody" ' + (pbOpen ? '' : 'hidden') + '>' +
-      '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>';
+      '<a class="nav ' + (active === 'home' ? 'on' : '') + '" href="#/">' + ic('home') + 'Início</a>' +
+      '<a class="nav ' + (active === 'book' ? 'on' : '') + '" href="#/book-objecoes">' + ic('chat') + 'Book de objeções</a>';
     if (curE !== S.lastE) { if (curE) delete S.estOpen[curE]; S.lastE = curE; }
     S.estrategias.forEach(function (e) {
       var open = S.estOpen[e.id] === undefined ? e.id === curE : !!S.estOpen[e.id];
@@ -706,6 +707,9 @@
     document.getElementById('lknone').hidden = n > 0;
   });
 
+  function vBookObj() {
+    return layout('book', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Book de objeções</h1><div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Em breve</span><p class="sub" style="margin-top:8px;font-size:16px">Este espaço está sendo preparado. Em breve o book de objeções estará aqui.</p></div></div>');
+  }
   function vConta() {
     var inner = '<div class="view">' + topbar('') + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Minha conta</h1>' +
       '<div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Seus dados</span><p style="margin-top:8px;font-size:17px"><b>' + esc(S.user.nome) + '</b><br><span class="sub" style="font-size:15px">' + esc(S.user.email) + ' · ' + papelLabel('Editor') + '</span></p></div>' +
@@ -812,6 +816,7 @@
     else if (p[0] === 'rotina') html = vRotina(p[1]);
     else if (p[0] === 'calendario') html = vCalendario();
     else if (p[0] === 'organograma') html = vOrganograma();
+    else if (p[0] === 'book-objecoes') html = vBookObj();
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
     else html = vHome();
