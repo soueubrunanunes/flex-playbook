@@ -462,3 +462,5 @@ ul.tp{margin:8px 0 0;padding:0;list-style:none}
 ul.tp li{position:relative;padding:3px 0 3px 22px;font-size:15px;line-height:1.4;color:var(--ink)}
 ul.tp li:before{content:"";position:absolute;left:4px;top:11px;width:8px;height:8px;border-radius:50%;background:#6B58D8}
 ul.tp.sub{margin:2px 0 4px}ul.tp.sub li:before{background:#B8ABF0;width:6px;height:6px;top:12px}
+
+ul.tp li b{display:inline;font-weight:800;color:#4B3FA0;font-size:inherit}

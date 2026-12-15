@@ -538,21 +538,21 @@
   /* ---------- rotina ---------- */
   var DSEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
   var ROT_MANHA = [['Check-in', 'Treinamento · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check point', 'Treinamentos · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check out', 'Treinamentos · Bitrix']];
-  var ROT_BITRIX = ['Bitrix', 'CRM para movimentação dos pedidos de ganho provenientes da Onvox.'];
-  var ROT_TREIN = ['Treinamento', 'Bate-papo sobre regras, processos, estratégias comerciais e aperfeiçoamento da equipe.'];
+  var ROT_BITRIX = { l: 'Bitrix', t: 'movimentar no CRM os pedidos de ganho vindos da Onvox' };
+  var ROT_TREIN = { l: 'Treinamento', t: 'conversa com a equipe sobre regras, processos, estratégias comerciais e aperfeiçoamento' };
   function rotConsultor(d) {
     var m = [];
-    if (d === 0) m.push(['', 'Supervisor realiza o alinhamento individual e combina as entregas da semana.']);
+    if (d === 0) m.push({ l: 'Check-in', t: 'alinhamento individual com o seu supervisor e combinação das suas entregas da semana' });
     m.push(ROT_BITRIX, ROT_TREIN);
     return [
-      { h: '09:00', f: '09:40', t: ROT_MANHA[d][0], ps: m, s: ROT_MANHA[d][1], k: 'tr' },
+      { h: '09:00', f: '09:40', t: ROT_MANHA[d][0], tp: m, s: ROT_MANHA[d][1], k: 'tr' },
       { h: '09:40', f: '09:50', t: 'Pausa', k: 'pa' },
-      { h: '10:00', f: '12:00', t: 'Prospecção – Callix', p: 'Atendimento de clientes da concorrência.', k: 'pr' },
-      { h: '12:00', f: '15:40', t: 'Renovação – Onvox', p: 'Executar as atividades disponíveis e estratégia liberada no sistema.', k: 're' },
+      { h: '10:00', f: '12:00', t: 'Prospecção – Callix', tp: ['Atender os clientes da concorrência'], k: 'pr' },
+      { h: '12:00', f: '15:40', t: 'Renovação – Onvox', tp: ['Executar as atividades disponíveis', 'Seguir a estratégia liberada no sistema'], k: 're' },
       { zer: true, h: '15:30', f: '16:00' },
       { h: '15:40', f: '15:50', t: 'Pausa', k: 'pa' },
-      { h: '16:00', f: '17:00', t: 'Prospecção – Callix', p: 'Atendimento de clientes da concorrência.', k: 'pr' },
-      { h: '17:00', f: '18:00', t: 'Onvox', p: 'Executar atividades de Convergência Fixa ou Concorrência MEI.', s: 'Convergência Fixa ou Concorrência MEI', k: 'li' }
+      { h: '16:00', f: '17:00', t: 'Prospecção – Callix', tp: ['Atender os clientes da concorrência'], k: 'pr' },
+      { h: '17:00', f: '18:00', t: 'Onvox', tp: ['Executar as atividades de Convergência Fixa ou Concorrência MEI'], s: 'Convergência Fixa ou Concorrência MEI', k: 'li' }
     ];
   }
   var ROT_GESTAO = [
@@ -569,7 +569,7 @@
       var on = agora !== null && agora >= mins(b.h) && agora < mins(b.f), tag = on ? '<span class="agora">Agora</span>' : '';
       if (b.zer) return '<div class="row2"><div class="hr"></div><div class="zer">' + ic('clock') + 'Todos os dias, 15:30 às 16:00 · Reunião dos zerados' + (on ? '<span class="agora2">Agora</span>' : '') + '</div></div>';
       if (b.k === 'pa') return '<div class="row2"><div class="hr" style="padding-top:9px">' + b.h + '</div><div class="blk k-pa pausa' + (on ? ' now' : '') + '">' + tag + '<b>Pausa</b></div></div>';
-      return '<div class="row2"><div class="hr">' + b.h + '<small>' + b.f + '</small></div><div class="blk k-' + b.k + (on ? ' now' : '') + '">' + tag + '<b>' + esc(b.t) + '</b>' + (b.ps ? b.ps.map(function (x) { return '<p>' + (x[0] ? '<span class="plb">' + esc(x[0]) + ':</span> ' : '') + esc(x[1]) + '</p>'; }).join('') : '') + (b.p ? '<p>' + esc(b.p) + '</p>' : '') + (b.tp ? '<ul class="tp">' + b.tp.map(function (x) { return '<li>' + (typeof x === 'string' ? esc(x) : esc(x[0]) + '<ul class="tp sub">' + x[1].map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul>') + '</li>'; }).join('') + '</ul>' : '') + (b.ini ? '<div class="start"><div class="st">' + ic('check') + 'Por onde começar</div><div class="grp"><b>' + esc(b.ini.t) + '</b><div class="chips">' + b.ini.i.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div></div>' : '') + '</div></div>';
+      return '<div class="row2"><div class="hr">' + b.h + '<small>' + b.f + '</small></div><div class="blk k-' + b.k + (on ? ' now' : '') + '">' + tag + '<b>' + esc(b.t) + '</b>' + (b.p ? '<p>' + esc(b.p) + '</p>' : '') + (b.tp ? '<ul class="tp">' + b.tp.map(function (x) { return '<li>' + (typeof x === 'string' ? esc(x) : !Array.isArray(x) ? '<b>' + esc(x.l) + ':</b> ' + esc(x.t) : esc(x[0]) + '<ul class="tp sub">' + x[1].map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul>') + '</li>'; }).join('') + '</ul>' : '') + (b.ini ? '<div class="start"><div class="st">' + ic('check') + 'Por onde começar</div><div class="grp"><b>' + esc(b.ini.t) + '</b><div class="chips">' + b.ini.i.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div></div>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function rotSemana(hoje, agora) {
