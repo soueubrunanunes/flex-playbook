@@ -646,8 +646,8 @@
       return '<div class="lpanel" id="lkp' + i + '" hidden><div class="bc"><button type="button" class="back" data-lkback>← Voltar</button><span>Repositório</span><span>/</span><b>' + esc(p.t) + '</b><span class="cnt">' + p.arr.length + '</span>' + (p.vpn ? '<span class="vpn">VPN</span>' : '') + '</div><div class="lgrid">' + p.arr.map(lkCard).join('') + '</div></div>';
     }).join('');
     var res = '<div class="lgrid" id="lkres" hidden>' + S.links.map(lkCard).join('') + '</div>';
-    return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1><p class="sub">Links de sistemas e sites de consulta. Cada um abre numa nova aba.</p>' +
-      '<div id="toppart"><label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
+    return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1>' +
+      '<div id="toppart"><div class="lsec"><div class="lsh"><b>Links</b></div><p class="sub" style="margin:4px 0 0">Links de sistemas e sites de consulta. Cada um abre numa nova aba.</p></div><label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
       '<div id="lkwrap">' + fold + panels + res + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div></div>' +
       mtHtml('', 0) + '</div>');
   }
