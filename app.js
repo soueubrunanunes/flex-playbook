@@ -736,9 +736,53 @@
     document.getElementById('lknone').hidden = n > 0;
   });
 
-  function vBookObj() {
-    return layout('book', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Book de objeções</h1><div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Em breve</span><p class="sub" style="margin-top:8px;font-size:16px">Este espaço está sendo preparado. Em breve o book de objeções estará aqui.</p></div></div>');
+  /* ---------- Book de objeções ---------- */
+  function boPh(t) { return esc(t).replace(/\[[^\]]+\]/g, function (m) { return '<mark class="ph">' + m + '</mark>'; }); }
+  function boAll() { var r = []; (window.BOOK_OBJ || []).forEach(function (c) { c.obs.forEach(function (o) { r.push({ c: c, o: o }); }); }); return r; }
+  function boId(o) { return 'o' + (o.n < 10 ? '0' : '') + o.n; }
+  function boCard(o, cor, open) {
+    var body;
+    if (o.resp) {
+      body = '<div class="p3"><div class="p3a"><b>Atenção</b>' + boPh(o.aviso) + '</div><div class="c2"><b>Resposta</b>' + boPh(o.resp) + '</div></div>';
+    } else {
+      body = '<div class="p3"><div class="c1"><b>Concorde</b>' + boPh(o.c) + '</div><div class="c2"><b>Explique</b>' + boPh(o.e) + '</div><div class="c3"><b>Direcione</b>' + boPh(o.d) + '</div></div>';
+    }
+    if (o.dica) body += '<div class="tip">💡 ' + boPh(o.dica) + '</div>';
+    return '<div class="ob' + (open ? ' open' : '') + '" id="' + boId(o) + '" style="--c:' + cor + '"><button type="button" class="obh" data-bo="' + boId(o) + '"><em>#' + (o.n < 10 ? '0' : '') + o.n + '</em><span>“' + esc(o.t) + '”</span><u>›</u></button><div class="obb">' + body + '</div></div>';
   }
+  function vBookObj(sub) {
+    var D = window.BOOK_OBJ || [], inner;
+    var head = '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Book de objeções</h1>';
+    var cat = null, open = null;
+    if (sub && sub.charAt(0) === 'c') cat = D.filter(function (c) { return 'c' + c.n === sub; })[0];
+    if (sub && sub.charAt(0) === 'o') { var hit = boAll().filter(function (r) { return boId(r.o) === sub; })[0]; if (hit) { cat = hit.c; open = sub; } }
+    if (cat) {
+      inner = '<div class="crumb" style="margin-top:14px"><a href="#/book-objecoes">Book de objeções</a> › <b>Categoria ' + cat.n + '</b></div>' +
+        '<div class="boban" style="--c:' + cat.cor + '"><small>CATEGORIA ' + cat.n + '</small><h2>' + esc(cat.nome) + '</h2><p>' + esc(cat.intro) + '</p></div>' +
+        '<div class="sec2">Escolha a objeção</div>' + cat.obs.map(function (o) { return boCard(o, cat.cor, boId(o) === open); }).join('');
+    } else {
+      var steps = [['Concorde', 'Valide o ponto de vista. Nunca confronte diretamente. Crie empatia.'], ['Explique', 'Traga o argumento que transforma a objeção em oportunidade.'], ['Direcione', 'Conduza com uma pergunta de avanço ou fechamento.']];
+      inner = head + '<p class="sub">Respostas calibradas para PME / MEI · Foco B2B · Vivo Empresas</p>' +
+        '<div class="how"><h3>Como usar este book</h3><p>Objeção não é “não”. É um pedido de segurança ou informação. Use a regra dos 3 passos em qualquer situação: Concorde → Explique → Direcione. Quanto mais natural soar a resposta, mais eficaz ela é.</p><div class="steps">' +
+        steps.map(function (s, i) { return '<div class="st"><i>' + (i + 1) + '</i><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join('') + '</div></div>' +
+        '<div class="sec2">Categorias</div><div class="bocats">' + D.map(function (c) { return '<a class="bocat" href="#/book-objecoes/c' + c.n + '" style="--c:' + c.cor + '"><span class="n">' + c.n + '</span><span><b>' + esc(c.nome) + '</b><small>' + c.obs.length + (c.obs.length === 1 ? ' objeção' : ' objeções') + '</small></span></a>'; }).join('') + '</div>' +
+        '<div class="sec2">Índice de objeções</div><input id="bosearch" class="bosrch" type="search" placeholder="Buscar objeção… (ex.: caro, sócio, WhatsApp)" autocomplete="off">' +
+        '<div class="boidx" id="boidx">' + boAll().map(function (r) { var txt = [r.o.t, r.o.c, r.o.e, r.o.d, r.o.dica, r.o.resp].join(' ').toLowerCase(); return '<a href="#/book-objecoes/' + boId(r.o) + '" data-n="' + esc(txt) + '" style="--c:' + r.c.cor + '"><i>' + (r.o.n < 10 ? '0' : '') + r.o.n + '</i><span>' + esc(r.o.t) + '</span></a>'; }).join('') + '</div>' +
+        '<p class="empty" id="bonone" hidden>Nenhuma objeção encontrada.</p>' +
+        '<p class="boquote">“Objeção não é obstáculo. É o cliente pedindo permissão para comprar.”<small>Flex Soluções · Parceiro Oficial Vivo Empresas · #JeitoFlexDeSer · 2026</small></p>';
+    }
+    return layout('book', null, '<div class="view">' + topbar() + inner + '</div>');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-bo]') : null; if (!b) return;
+    var box = b.parentNode; box.classList.toggle('open');
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'bosearch') return;
+    var q = e.target.value.trim().toLowerCase(), n = 0;
+    document.querySelectorAll('#boidx a').forEach(function (a) { var ok = !q || a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
+    document.getElementById('bonone').hidden = n > 0;
+  });
   function vConta() {
     var inner = '<div class="view">' + topbar('') + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Minha conta</h1>' +
       '<div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Seus dados</span><p style="margin-top:8px;font-size:17px"><b>' + esc(S.user.nome) + '</b><br><span class="sub" style="font-size:15px">' + esc(S.user.email) + ' · ' + papelLabel('Editor') + '</span></p></div>' +
@@ -845,13 +889,14 @@
     else if (p[0] === 'rotina') html = vRotina(p[1]);
     else if (p[0] === 'calendario') html = vCalendario();
     else if (p[0] === 'organograma') html = vOrganograma();
-    else if (p[0] === 'book-objecoes') html = vBookObj();
+    else if (p[0] === 'book-objecoes') html = vBookObj(p[1]);
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
     else html = vHome();
     if (p[0] !== 'editar') S.draft = null;
     app.innerHTML = html;
     window.scrollTo(0, 0);
+    if (p[0] === 'book-objecoes' && p[1] && p[1].charAt(0) === 'o') { var bo = document.getElementById(p[1]); if (bo) bo.scrollIntoView({ block: 'center' }); }
     if (!p.length) bindSearch();
     if (p[0] === 'organograma') orgBind();
     if (p[0] === 'situacao' && sit(p[1])) track(p[1]);
