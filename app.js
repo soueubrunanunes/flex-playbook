@@ -453,25 +453,17 @@
       h += '<div class="og">' + '<div class="ok k1"><small>ÁREA</small><b>' + esc(p.area || '—') + '</b></div>' + (meses !== null ? '<div class="ok k2"><small>TEMPO DE CASA</small><b>' + odur(meses) + '</b></div>' : '') + '</div>';
     } else {
       var ev = tr.map(function (t) { return { t: t, d: odate(t.data) }; });
-      var promo = ev.length - 1, last = ev[ev.length - 1];
-      var desde = omonths(last.d, now), media = promo ? omonths(ev[0].d, last.d) / promo : null;
+      var promo = ev.length - 1;
       var y = Math.floor(meses / 12), r = meses % 12;
-      var tab = ORG.tab === 'eq' ? 'eq' : 'tr';
-      h += '<div class="otabs" role="tablist"><button role="tab" data-otab="tr" class="' + (tab === 'tr' ? 'on' : '') + '" aria-selected="' + (tab === 'tr') + '">Trajetória</button><button role="tab" data-otab="eq" class="' + (tab === 'eq' ? 'on' : '') + '" aria-selected="' + (tab === 'eq') + '">Equipe</button></div>';
-      if (tab === 'tr') {
+      {
         h += '<div class="ochips"><span class="c1">' + (y ? y + 'A ' : '') + r + 'M DE CASA</span><span class="c2">' + promo + (promo === 1 ? ' PROMOÇÃO' : ' PROMOÇÕES') + '</span><span class="c3">SUPERVISÃO POR PROMOÇÃO INTERNA</span></div>' +
-          '<div class="og"><div class="ok k1"><small>TEMPO DE CASA</small><b>' + meses + ' m</b></div><div class="ok k2"><small>PROMOÇÕES</small><b>' + promo + '</b></div><div class="ok k3"><small>DESDE A ÚLTIMA</small><b>' + desde + ' m</b></div><div class="ok k4"><small>MÉDIA ENTRE PROMOÇÕES</small><b>' + (media === null ? '—' : (Math.round(media * 10) / 10).toString().replace('.', ',') + ' m') + '</b></div></div>' +
+          '<div class="og"><div class="ok k1"><small>TEMPO DE CASA</small><b>' + meses + ' m</b></div><div class="ok k2"><small>PROMOÇÕES</small><b>' + promo + '</b></div></div>' +
           '<h4>HISTÓRIA NA EMPRESA</h4><div class="otl">';
-        var lbl = { admissao: 'ADMISSÃO', subida: 'SUBIDA DE NÍVEL', troca: 'TROCA DE CARGO' }, kc = { admissao: 'a', subida: 's', troca: 't' }, perm = [];
+        var lbl = { admissao: 'ADMISSÃO', subida: 'SUBIDA DE NÍVEL', troca: 'TROCA DE CARGO' }, kc = { admissao: 'a', subida: 's', troca: 't' };
         ev.forEach(function (e, i) {
-          var nx = ev[i + 1] ? ev[i + 1].d : now, m = omonths(e.d, nx); perm.push(m);
-          h += '<div class="oev"><span class="odt ' + kc[e.t.tipo] + '"></span><b>' + esc(e.t.cargo) + '</b>' + (i === ev.length - 1 ? '<i class="oatual">ATUAL</i>' : '') + '<div><span class="otag ' + kc[e.t.tipo] + '">' + lbl[e.t.tipo] + '</span></div><small>' + ofmt(e.t.data) + (i ? ' · +' + omonths(ev[i - 1].d, e.d) + ' m desde o anterior' : '') + ' · ' + m + ' m no cargo</small></div>';
+          h += '<div class="oev"><span class="odt ' + kc[e.t.tipo] + '"></span><b>' + esc(e.t.cargo) + '</b>' + (i === ev.length - 1 ? '<i class="oatual">ATUAL</i>' : '') + '<div><span class="otag ' + kc[e.t.tipo] + '">' + lbl[e.t.tipo] + '</span></div><small>' + ofmt(e.t.data) + '</small></div>';
         });
-        var mx = Math.max.apply(null, perm.concat([1])), cor = ['#8C7AE6', '#3CB9D9', '#4CC38A', '#F2B93B', '#E86AA8', '#7C6BE0'];
-        h += '</div><h4>TEMPO EM CADA CARGO</h4>';
-        ev.forEach(function (e, i) { h += '<div class="obar"><span>' + esc(e.t.cargo) + '</span><div class="otr"><i style="width:' + Math.max(3, perm[i] / mx * 100) + '%;background:' + cor[i % cor.length] + '"></i></div><b>' + perm[i] + ' m</b></div>'; });
-      } else {
-        h += '<h4>EQUIPE · ' + kids.length + '</h4><div class="oteam">' + (kids.length ? kids.map(function (k) { var mm = k.admissao ? odur(omonths(odate(k.admissao), now)) : ''; return '<div class="otm">' + orgAv(k, 'oav') + '<span><b>' + esc(k.nome) + '</b><small>' + mm + '</small></span></div>'; }).join('') : '<p class="oempty">Sem pessoas no time.</p>') + '</div>';
+        h += '</div>';
       }
     }
     var html = '<button class="opx" data-opx aria-label="Fechar">×</button>' + h;
