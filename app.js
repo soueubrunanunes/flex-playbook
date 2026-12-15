@@ -669,8 +669,12 @@
     var t = MT_TIPO[m.tipo] ? m.tipo : 'arq', n = String(m.nome).replace(/\s+$/, '');
     return '<a class="lk" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((n + ' ' + mtNome(n) + ' ' + m.pasta + ' ' + (m.subpasta || '')).toLowerCase()) + '"><span class="lkav tpv ' + t + '">' + MT_TIPO[t] + '</span><span class="lkt"><b title="' + esc(n) + '">' + esc(mtNome(n)) + '</b><small>' + MT_NOME[t] + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
   }
+  function mtLista(nomes) {
+    var n = nomes.map(function (x) { return mtNome(x); });
+    return n.slice(0, 3).join(', ') + (n.length > 3 ? '…' : '');
+  }
   function mtSub(p) {
-    var n = p.subs.map(function (s) { return s.nome; }).concat(p.files.map(function (f) { return String(f.nome).replace(/\.[^.]+$/, '').trim(); }));
+    var n = p.subs.map(function (s) { return s.nome; }).concat(p.files.map(function (f) { return mtNome(f.nome); }));
     return n.slice(0, 3).join(', ') + (n.length > 3 ? '…' : '');
   }
   function mtHtml(oldList, hasOld) {
@@ -682,7 +686,7 @@
       return '<button type="button" class="fd" data-mp="p' + i + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.nome) + '</b><small>' + esc(mtSub(p)) + '</small></span><span class="cnt">' + tot(p) + '</span></button>';
     }).join('') + '</div>';
     var panels = ps.map(function (p, i) {
-      var subs = p.subs.length ? '<div class="fg fgs">' + p.subs.map(function (sp, j) { return '<button type="button" class="fd" data-mp="p' + i + 's' + j + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(sp.nome) + '</b></span><span class="cnt">' + sp.files.length + '</span></button>'; }).join('') + '</div>' : '';
+      var subs = p.subs.length ? '<div class="fg fgs">' + p.subs.map(function (sp, j) { return '<button type="button" class="fd" data-mp="p' + i + 's' + j + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(sp.nome) + '</b><small>' + esc(mtLista(sp.files.map(function (f) { return f.nome; }))) + '</small></span><span class="cnt">' + sp.files.length + '</span></button>'; }).join('') + '</div>' : '';
       var out = '<div class="mpanel" id="mp-p' + i + '" hidden><div class="bc"><button type="button" class="back" data-mp="">← Voltar</button><span>Materiais</span><span>/</span><b>' + esc(p.nome) + '</b><span class="cnt">' + tot(p) + '</span></div>' + subs + '<div class="lgrid">' + p.files.map(mtRow).join('') + '</div></div>';
       p.subs.forEach(function (sp, j) {
         out += '<div class="mpanel" id="mp-p' + i + 's' + j + '" hidden><div class="bc"><button type="button" class="back" data-mp="p' + i + '">← Voltar</button><span>Materiais</span><span>/</span><span>' + esc(p.nome) + '</span><span>/</span><b>' + esc(sp.nome) + '</b><span class="cnt">' + sp.files.length + '</span></div><div class="lgrid">' + sp.files.map(mtRow).join('') + '</div></div>';

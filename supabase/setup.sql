@@ -326,3 +326,7 @@ delete from public.categorias where id in ('preco','concorrentes','proposta');
 
 -- Ordem das categorias de cada estratégia (dez/2026): Meta e conversão passa a ser a primeira
 update public.categorias set ordem = case id when 'meta' then 0 when 'cadencia' then 1 when 'mensagens' then 2 when 'roteiro' then 3 when 'objecoes' then 4 end where id in ('meta','cadencia','mensagens','roteiro','objecoes');
+
+-- Reorganização dos materiais (dados): 13 pastas, subpastas padronizadas
+-- (Books, Regras e tabelas, Passo a passo, Primeiros passos, Manuais guias e FAQ, Apresentações, Imagens e vídeos, Vídeos...).
+-- Aplicada por UPDATE em repo_materiais (pasta, subpasta, pasta_ordem, ordem) por id; sem mudança de estrutura.
