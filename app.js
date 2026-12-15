@@ -537,7 +537,7 @@
 
   /* ---------- rotina ---------- */
   var DSEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
-  var ROT_MANHA = [['Check-in', 'Treinamento · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check point', 'Treinamentos · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check out', 'Treinamentos · Bitrix']];
+  var ROT_MANHA = [['Check-in', 'Treinamento · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check-point', 'Treinamentos · Bitrix'], ['Treinamentos e Bitrix', ''], ['Check-out', 'Treinamentos · Bitrix']];
   var ROT_BITRIX = { l: 'Bitrix', t: 'movimentar no CRM os pedidos de ganho vindos da Onvox' };
   var ROT_TREIN = { l: 'Treinamento', t: 'conversa com a equipe sobre regras, processos, estratégias comerciais e aperfeiçoamento' };
   function rotConsultor(d) {
