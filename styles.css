@@ -456,3 +456,9 @@ h1.big{font-size:clamp(30px,4.4vw,50px);line-height:1.08;font-weight:800;letter-
 .wk tr.ag > th:first-child{color:#C0392B}
 .wk tr.ag > th:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#E5484D;margin-right:6px;animation:live 1.4s ease-out infinite}
 @media (prefers-reduced-motion:reduce){.agora::before,.agora2::before,.blk.now,.wk tr.ag > th:first-child::before{animation:none}}
+
+/* Rotina: descrições em tópicos */
+ul.tp{margin:8px 0 0;padding:0;list-style:none}
+ul.tp li{position:relative;padding:3px 0 3px 22px;font-size:15px;line-height:1.4;color:var(--ink)}
+ul.tp li:before{content:"";position:absolute;left:4px;top:11px;width:8px;height:8px;border-radius:50%;background:#6B58D8}
+ul.tp.sub{margin:2px 0 4px}ul.tp.sub li:before{background:#B8ABF0;width:6px;height:6px;top:12px}
