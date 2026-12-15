@@ -643,7 +643,7 @@
       return '<button type="button" class="fd" data-lkp="' + i + '"><span class="fi' + (p.vpn ? ' v' : '') + '">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.t) + '</b><small>' + esc(p.d) + '</small></span><span class="cnt">' + p.arr.length + '</span></button>';
     }).join('') + '</div>';
     var panels = pastas.map(function (p, i) {
-      return '<div class="lpanel" id="lkp' + i + '" hidden><div class="bc"><button type="button" class="back" data-lkback>← Voltar</button><span>Repositório</span><span>/</span><b>' + esc(p.t) + '</b><span class="cnt">' + p.arr.length + '</span>' + (p.vpn ? '<span class="vpn">VPN</span>' : '') + '</div><div class="lgrid">' + p.arr.map(lkCard).join('') + '</div></div>';
+      return '<div class="lpanel" id="lkp' + i + '" hidden><div class="bc"><button type="button" class="back" data-lkback>← Voltar</button><span>Links</span><span>/</span><b>' + esc(p.t) + '</b><span class="cnt">' + p.arr.length + '</span>' + (p.vpn ? '<span class="vpn">VPN</span>' : '') + '</div><div class="lgrid">' + p.arr.map(lkCard).join('') + '</div></div>';
     }).join('');
     var res = '<div class="lgrid" id="lkres" hidden>' + S.links.map(lkCard).join('') + '</div>';
     return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1>' +
@@ -661,9 +661,14 @@
     return ps;
   }
   var MT_TIPO = { pdf: 'PDF', xls: 'XLS', vid: 'VÍDEO', img: 'IMG', arq: 'ARQ' };
+  var MT_NOME = { pdf: 'PDF', xls: 'Planilha', vid: 'Vídeo', img: 'Imagem', arq: 'Arquivo' };
   function mtRow(m) {
     var t = MT_TIPO[m.tipo] ? m.tipo : 'arq', n = String(m.nome).replace(/\s+$/, '');
-    return '<a class="fr" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((n + ' ' + m.pasta + ' ' + (m.subpasta || '')).toLowerCase()) + '"><span class="tp ' + t + '">' + MT_TIPO[t] + '</span><span class="frt"><b>' + esc(n) + '</b><small>' + esc(m.pasta + (m.subpasta ? ' › ' + m.subpasta : '')) + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
+    return '<a class="lk" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((n + ' ' + m.pasta + ' ' + (m.subpasta || '')).toLowerCase()) + '"><span class="lkav tpv ' + t + '">' + MT_TIPO[t] + '</span><span class="lkt"><b>' + esc(n) + '</b><small>' + MT_NOME[t] + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
+  }
+  function mtSub(p) {
+    var n = p.subs.map(function (s) { return s.nome; }).concat(p.files.map(function (f) { return String(f.nome).replace(/\.[^.]+$/, '').trim(); }));
+    return n.slice(0, 3).join(', ') + (n.length > 3 ? '…' : '');
   }
   function mtHtml(oldList, hasOld) {
     var ps = mtTree();
@@ -671,23 +676,23 @@
     if (!ps.length) return '<div id="mthead"><div class="lsec"><div class="lsh"><b>Materiais</b></div>' + (hasOld ? '' : '<p class="empty">Nenhum material cadastrado ainda.</p>') + '</div>' + oldH + '</div>';
     var tot = function (p) { return p.files.length + p.subs.reduce(function (a, s) { return a + s.files.length; }, 0); };
     var grid = '<div class="fg" id="mtfold">' + ps.map(function (p, i) {
-      return '<button type="button" class="fd" data-mp="p' + i + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.nome) + '</b>' + (p.subs.length ? '<small>' + p.subs.length + ' subpasta' + (p.subs.length > 1 ? 's' : '') + ' + arquivos</small>' : '') + '</span><span class="cnt">' + tot(p) + '</span></button>';
+      return '<button type="button" class="fd" data-mp="p' + i + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.nome) + '</b><small>' + esc(mtSub(p)) + '</small></span><span class="cnt">' + tot(p) + '</span></button>';
     }).join('') + '</div>';
     var panels = ps.map(function (p, i) {
       var subs = p.subs.length ? '<div class="fg fgs">' + p.subs.map(function (sp, j) { return '<button type="button" class="fd" data-mp="p' + i + 's' + j + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(sp.nome) + '</b></span><span class="cnt">' + sp.files.length + '</span></button>'; }).join('') + '</div>' : '';
-      var out = '<div class="mpanel" id="mp-p' + i + '" hidden><div class="bc"><button type="button" class="back" data-mp="">← Voltar</button><span>Materiais</span><span>/</span><b>' + esc(p.nome) + '</b><span class="cnt">' + tot(p) + '</span></div>' + subs + '<div class="frl">' + p.files.map(mtRow).join('') + '</div></div>';
+      var out = '<div class="mpanel" id="mp-p' + i + '" hidden><div class="bc"><button type="button" class="back" data-mp="">← Voltar</button><span>Materiais</span><span>/</span><b>' + esc(p.nome) + '</b><span class="cnt">' + tot(p) + '</span></div>' + subs + '<div class="lgrid">' + p.files.map(mtRow).join('') + '</div></div>';
       p.subs.forEach(function (sp, j) {
-        out += '<div class="mpanel" id="mp-p' + i + 's' + j + '" hidden><div class="bc"><button type="button" class="back" data-mp="p' + i + '">← Voltar</button><span>Materiais</span><span>/</span><span>' + esc(p.nome) + '</span><span>/</span><b>' + esc(sp.nome) + '</b><span class="cnt">' + sp.files.length + '</span></div><div class="frl">' + sp.files.map(mtRow).join('') + '</div></div>';
+        out += '<div class="mpanel" id="mp-p' + i + 's' + j + '" hidden><div class="bc"><button type="button" class="back" data-mp="p' + i + '">← Voltar</button><span>Materiais</span><span>/</span><span>' + esc(p.nome) + '</span><span>/</span><b>' + esc(sp.nome) + '</b><span class="cnt">' + sp.files.length + '</span></div><div class="lgrid">' + sp.files.map(mtRow).join('') + '</div></div>';
       });
       return out;
     }).join('');
     return '<div id="mthead"><div class="lsec"><div class="lsh"><b>Materiais</b></div><p class="sub" style="margin:4px 0 0">Cada material abre direto no Drive, numa nova aba.</p>' +
       '<label class="lsearch" style="margin-top:14px">' + ic('search') + '<input id="mtsearch" type="search" placeholder="Buscar material…" autocomplete="off" aria-label="Buscar material"></label>' +
-      grid + '<div class="frl" id="mtres" hidden>' + (S.mats || []).map(mtRow).join('') + '</div><p class="empty" id="mtnone" hidden>Nenhum material encontrado.</p></div>' + oldH + '</div>' + panels;
+      '<div id="mtwrap">' + grid + panels + '<div class="lgrid" id="mtres" hidden>' + (S.mats || []).map(mtRow).join('') + '</div><p class="empty" id="mtnone" hidden>Nenhum material encontrado.</p></div></div>' + oldH + '</div>';
   }
   function mtShow(id) {
-    var top = document.getElementById('toppart'), head = document.getElementById('mthead'); if (!head) return;
-    if (top) top.hidden = !!id; head.hidden = !!id;
+    var f = document.getElementById('mtfold'); if (!f) return;
+    f.hidden = !!id;
     document.querySelectorAll('.mpanel').forEach(function (p) { p.hidden = p.id !== 'mp-' + id; });
   }
   document.addEventListener('click', function (e) {
@@ -698,8 +703,9 @@
     if (!e.target || e.target.id !== 'mtsearch') return;
     var q = e.target.value.trim().toLowerCase(), n = 0, res = document.getElementById('mtres'), f = document.getElementById('mtfold');
     if (!res || !f) return;
-    f.hidden = !!q; res.hidden = !q;
-    if (!q) { document.getElementById('mtnone').hidden = true; return; }
+    res.hidden = !q;
+    if (!q) { document.getElementById('mtnone').hidden = true; mtShow(''); return; }
+    f.hidden = true; document.querySelectorAll('.mpanel').forEach(function (p) { p.hidden = true; });
     res.querySelectorAll('.fr').forEach(function (a) { var ok = a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
     document.getElementById('mtnone').hidden = n > 0;
   });

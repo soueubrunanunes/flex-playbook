@@ -471,3 +471,8 @@ ul.tp li b{display:inline;font-weight:800;color:#4B3FA0;font-size:inherit}
 
 .ideiatag{display:inline-flex;gap:6px;align-items:center;font:800 11px Inter,sans-serif;letter-spacing:.6px;background:#F4D3EC;color:#7A2F6B;padding:4px 10px;border-radius:999px;margin-left:10px;vertical-align:middle}.ideiatag .i{width:13px;height:13px;stroke:#7A2F6B}
 a.fd{text-decoration:none;color:inherit}
+
+/* Materiais no mesmo padrão dos Links */
+.lkav.tpv{font-size:11px;font-weight:800;letter-spacing:.3px}
+.lkav.tpv.pdf{background:#FDE3E3;color:#C0392B}.lkav.tpv.xls{background:#DDF3E4;color:#1E8E4E}.lkav.tpv.vid{background:#E3E9FD;color:#3558C9}.lkav.tpv.img{background:#FCEBD3;color:#B7791F}.lkav.tpv.arq{background:#EEE;color:#555}
+.mpanel .fgs{margin-bottom:16px}.mpanel[hidden]{display:none}
