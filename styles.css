@@ -464,3 +464,7 @@ ul.tp li:before{content:"";position:absolute;left:4px;top:11px;width:8px;height:
 ul.tp.sub{margin:2px 0 4px}ul.tp.sub li:before{background:#B8ABF0;width:6px;height:6px;top:12px}
 
 ul.tp li b{display:inline;font-weight:800;color:#4B3FA0;font-size:inherit}
+
+/* Painel da pessoa: cabeçalho alinhado */
+.ohd .oav.big{margin:0}
+.ohd + .ochips{margin-top:20px}
