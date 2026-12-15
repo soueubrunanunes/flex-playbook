@@ -661,10 +661,13 @@
     return ps;
   }
   var MT_TIPO = { pdf: 'PDF', xls: 'XLS', vid: 'VÍDEO', img: 'IMG', arq: 'ARQ' };
+  function mtNome(n) {
+    return String(n).replace(/\.(pdf|xlsx?|pptx?|docx?|mp4|mov|avi|png|jpe?g|gif|zip|csv|txt)$/i, '').replace(/_+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  }
   var MT_NOME = { pdf: 'PDF', xls: 'Planilha', vid: 'Vídeo', img: 'Imagem', arq: 'Arquivo' };
   function mtRow(m) {
     var t = MT_TIPO[m.tipo] ? m.tipo : 'arq', n = String(m.nome).replace(/\s+$/, '');
-    return '<a class="lk" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((n + ' ' + m.pasta + ' ' + (m.subpasta || '')).toLowerCase()) + '"><span class="lkav tpv ' + t + '">' + MT_TIPO[t] + '</span><span class="lkt"><b>' + esc(n) + '</b><small>' + MT_NOME[t] + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
+    return '<a class="lk" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer" data-n="' + esc((n + ' ' + mtNome(n) + ' ' + m.pasta + ' ' + (m.subpasta || '')).toLowerCase()) + '"><span class="lkav tpv ' + t + '">' + MT_TIPO[t] + '</span><span class="lkt"><b title="' + esc(n) + '">' + esc(mtNome(n)) + '</b><small>' + MT_NOME[t] + '</small></span><svg class="i ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>';
   }
   function mtSub(p) {
     var n = p.subs.map(function (s) { return s.nome; }).concat(p.files.map(function (f) { return String(f.nome).replace(/\.[^.]+$/, '').trim(); }));

@@ -476,3 +476,10 @@ a.fd{text-decoration:none;color:inherit}
 .lkav.tpv{font-size:11px;font-weight:800;letter-spacing:.3px}
 .lkav.tpv.pdf{background:#FDE3E3;color:#C0392B}.lkav.tpv.xls{background:#DDF3E4;color:#1E8E4E}.lkav.tpv.vid{background:#E3E9FD;color:#3558C9}.lkav.tpv.img{background:#FCEBD3;color:#B7791F}.lkav.tpv.arq{background:#EEE;color:#555}
 .mpanel .fgs{margin-bottom:16px}.mpanel[hidden]{display:none}
+
+/* Materiais: nomes grandes se adaptam */
+#mtwrap .lgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+#mtwrap .lk{align-items:flex-start}
+#mtwrap .lkt{min-width:0;flex:1}
+#mtwrap .lkt b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.3}
+#mtwrap .lk .ext{flex:none;margin-top:4px}
