@@ -706,7 +706,7 @@
     res.hidden = !q;
     if (!q) { document.getElementById('mtnone').hidden = true; mtShow(''); return; }
     f.hidden = true; document.querySelectorAll('.mpanel').forEach(function (p) { p.hidden = true; });
-    res.querySelectorAll('.fr').forEach(function (a) { var ok = a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
+    res.querySelectorAll('.lk').forEach(function (a) { var ok = a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
     document.getElementById('mtnone').hidden = n > 0;
   });
   function lkShow(i) {
