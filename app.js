@@ -16,7 +16,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book', 'cal', 'org']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
+  function ic(n, cls) { var k = ICONS.concat(['search', 'check', 'arrow', 'home', 'route', 'clip', 'edit', 'plus', 'eye', 'lock', 'mail', 'menu', 'down', 'up', 'copy', 'trash', 'book', 'cal', 'org', 'bulb']).indexOf(n) > -1 ? n : 'chat'; return '<svg class="i ' + esc(cls || '') + '" aria-hidden="true"><use href="#' + k + '"/></svg>'; }
   function slug(t) { return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'situacao'; }
   function isEditor() { return S.user && S.user.papel === 'gestor'; }
   function papelLabel(editorTxt) {
@@ -81,7 +81,7 @@
       '<div class="brand brandB"><img class="brandlogo" src="logo-flex.png" alt="Flex Soluções"><div class="brandrow"><div class="logo" title="' + esc(S.user.nome) + '">' + esc((S.user.nome || S.user.email || '?').trim().charAt(0).toUpperCase()) + '</div><span>Portal Flex</span></div></div>';
     h += '<button class="sbsearch" data-act="focus-search">' + ic('search') + 'Buscar situação…</button>' +
       '<a class="nav ' + (active === 'cal' ? 'on' : '') + '" href="#/calendario">' + ic('cal') + 'Calendário</a>';
-    var inPb = /^cat:|^etapas$|^home$|^book$|^est:/.test(active) || !!sub;
+    var inPb = /^cat:|^home$|^book$|^est:/.test(active) || !!sub;
     var pbOpen = S.pbOpen === undefined ? inPb : S.pbOpen;
     var rotOpen = S.rotOpen === undefined ? /^rot:/.test(active) : S.rotOpen;
     var curE = (/^est:/.test(active) ? active.split(':')[1] : (sub && sub.estrategia)) || '';
@@ -102,13 +102,14 @@
       });
       h += '</div>';
     });
-    h += '<a class="nav ' + (active === 'etapas' ? 'on' : '') + '" href="#/etapas">' + ic('route') + 'Etapas do funil</a></div>' +
+    h += '</div>' +
       '<button class="nav pbtn" data-act="toggle-rot" aria-expanded="' + (rotOpen ? 'true' : 'false') + '">' + ic('clock') + 'Rotina<span class="chev ' + (rotOpen ? 'up' : '') + '">' + ic('down') + '</span></button>' +
       '<div class="pbbody" ' + (rotOpen ? '' : 'hidden') + '>' +
       '<a class="nav ' + (active === 'rot:g' ? 'on' : '') + '" href="#/rotina/gestao">' + ic('brief') + 'Gestão</a>' +
       '<a class="nav ' + (active === 'rot:f' ? 'on' : '') + '" href="#/rotina/forca">' + ic('chat') + 'Força de vendas</a></div>' +
       '<a class="nav ' + (active === 'org' ? 'on' : '') + '" href="#/organograma">' + ic('org') + 'Organograma</a>' +
-      '<a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/repositorio">' + ic('clip') + 'Repositório</a>';
+      '<a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/repositorio">' + ic('clip') + 'Repositório</a>' +
+      (isEditor() ? '<a class="nav ' + (active === 'ideias' ? 'on' : '') + '" href="#/ideias">' + ic('bulb') + 'Ideias</a>' : '');
     if (isEditor()) h += '<div class="grp">Gestão</div><a class="nav ' + (active === 'novo' ? 'on' : '') + '" href="#/editar/novo">' + ic('plus') + 'Nova situação</a>';
     h += '<div class="spacer"></div>' +
       '<div class="user"><a href="#/conta" title="Minha conta"><div class="avatar" style="' + (isEditor() ? 'background:var(--mint)' : '') + '">' + esc((S.user.nome || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(S.user.nome) + '</b><span>' + papelLabel('Editor') + '</span></div></a><button class="out" data-act="logout">Sair</button></div>' +
@@ -118,7 +119,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^etapas$|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -151,9 +152,6 @@
     var quick = S.situacoes.slice(0, 5).map(function (s, i) {
       return '<a class="qc" href="#/situacao/' + esc(s.id) + '"><span class="dot c' + (i % 4) + '">' + ic(s.icone) + '</span>' + esc(s.titulo) + '</a>';
     }).join('');
-    var nodes = S.etapas.map(function (e, i) {
-      return '<a class="nd" href="#/etapa/' + e.n + '"><div class="c c' + (i % 4) + '">' + e.n + '</div><span>' + esc(e.nome) + '</span></a>';
-    }).join('');
     var anyCount = S.situacoes.some(function (s) { return count(s.id) > 0; });
     var top = S.situacoes.slice().sort(function (a, b) { return count(b.id) - count(a.id); }).slice(0, 3).map(function (s, i) {
       return '<a class="mc" href="#/situacao/' + esc(s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(s.icone) + '</div><div><b>' + esc(s.titulo) + '</b><small>' + esc(cat(s.categoria).nome) + (count(s.id) ? ' · ' + count(s.id) + ' consultas' : '') + '</small></div></a>';
@@ -162,8 +160,6 @@
       '<h1 class="big">O que o cliente acabou de dizer?</h1><p class="sub">Digite ou escolha. A resposta aparece na hora, em poucos passos.</p>' +
       '<div class="searchwrap"><label class="search">' + ic('search') + '<input id="q" type="search" autocomplete="off" placeholder="Digite o que ele disse…" value="' + esc(S.q) + '" aria-label="Buscar situação"></label><div id="results"></div></div>' +
       '<div class="quick stag">' + quick + '<a class="qc more" href="#/estrategia/' + esc((S.estrategias[0] || {}).id || '') + '">Ver todas as situações</a></div>' +
-      '<div class="sec"><div class="sechead"><h2>Ou siga a trilha da venda</h2><a href="#/etapas">Ver todas as etapas →</a></div>' +
-      '<div class="trail"><div class="rail"></div><div class="nodes">' + nodes + '</div><p class="hint">Clique em uma etapa para ver o objetivo, o que perguntar e quando avançar.</p></div></div>' +
       (S.situacoes.length ? '<div class="sec"><div class="sechead"><h2>' + (anyCount ? 'Mais consultadas nos últimos 30 dias' : 'Para começar') + '</h2></div><div class="cards3 stag">' + top + '</div></div>' : '') +
       '</div>';
     return layout('home', null, inner);
@@ -194,7 +190,6 @@
       '<div class="ask">E o cliente responde…</div>' + pathHtml(s) +
       (s.evite ? '<div class="avoid"><b>Evite:</b> ' + esc(s.evite) + '</div>' : '') +
       '</div><div class="side">' +
-      '<div class="box"><span class="lbl">Etapa do funil</span>' + (e ? '<a class="stagebadge" href="#/etapa/' + e.n + '"><span class="n c' + ((e.n - 1) % 4) + '">' + e.n + '</span><b>' + esc(e.nome) + '</b></a><p class="sub" style="font-size:14.5px;margin-top:8px">' + esc(e.objetivo) + '</p>' : '<p class="sub">Sem etapa definida.</p>') + '</div>' +
       '<div class="box"><span class="lbl">Provas e materiais</span>' + mats + '</div></div></div></div>';
     return layout(est(s.estrategia) ? 'est:' + s.estrategia + ':' + s.categoria : 'cat:' + s.categoria, s, inner);
   }
@@ -221,12 +216,25 @@
     return layout('cat:' + id, null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">' + esc(c.nome) + '</h1><p class="sub">' + list.length + ' situações. Escolha a que mais se parece com o que o cliente disse.</p><div class="list stag">' + rows + '</div></div>');
   }
 
+  function vIdeias(sub) {
+    var rows = [];
+    S.situacoes.forEach(function (s) { (s.materiais || []).forEach(function (m) { rows.push({ m: m, s: s }); }); });
+    if (sub === 'materiais') {
+      var list = rows.length ? '<div class="list stag">' + rows.map(function (r, i) { return '<a class="row" href="#/situacao/' + esc(r.s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(r.m.tipo === 'Case' ? 'star' : 'file') + '</div><div><b>' + esc(r.m.titulo) + '</b><small>' + esc(r.m.tipo) + ' · usado em “' + esc(r.s.titulo) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') + '</div>' : '<p class="empty">Nenhum material ligado às situações ainda.</p>';
+      return layout('ideias', null, '<div class="view">' + topbar() + '<div class="crumb" style="margin-top:14px"><a href="#/ideias">Ideias</a> › <b>Materiais das situações</b></div><h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Materiais das situações</h1><p class="sub">Materiais ligados a cada situação.</p>' + list + '</div>');
+    }
+    var pasta = function (href, t, d, n) { return '<a class="fd" href="' + href + '"><span class="fi">' + LK_FOLDER + '</span><span class="ft"><b>' + t + '</b><small>' + d + '</small></span><span class="cnt">' + n + '</span></a>'; };
+    return layout('ideias', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Ideias <span class="ideiatag">' + ic('lock') + 'SÓ EDITORES</span></h1><p class="sub">Coisas que ainda não vamos usar, guardadas aqui para não se perderem.</p>' +
+      '<div class="fg">' + pasta('#/etapas', 'Etapas do funil', 'Trilha da venda · ' + esc(S.etapas.slice(0, 3).map(function (e) { return e.nome; }).join(', ')) + '…', S.etapas.length) +
+      pasta('#/ideias/materiais', 'Materiais das situações', 'Materiais ligados a cada situação', rows.length) + '</div>' +
+      '<p class="sub" style="font-size:14px;margin-top:22px">As pessoas que não são editoras não veem esta aba no menu.</p></div>');
+  }
   function vEtapas() {
     var cards = S.etapas.map(function (e, i) {
       var n = S.situacoes.filter(function (s) { return s.etapa === e.n; }).length;
       return '<a class="etcard" href="#/etapa/' + e.n + '"><div class="n c' + (i % 4) + '">' + e.n + '</div><b>' + esc(e.nome) + '</b><p>' + esc(e.objetivo) + '</p><span class="tag" style="align-self:flex-start">' + n + ' situações</span></a>';
     }).join('');
-    return layout('etapas', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Trilha da venda</h1><p class="sub">Etapas da venda. Em cada uma: o objetivo, o que perguntar e quando avançar.</p><div class="etgrid stag">' + cards + '</div></div>');
+    return layout('ideias', null, '<div class="view">' + topbar() + '<div class="crumb" style="margin-top:14px"><a href="#/ideias">Ideias</a> › <b>Etapas do funil</b></div><h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Trilha da venda</h1><p class="sub">Etapas da venda. Em cada uma: o objetivo, o que perguntar e quando avançar.</p><div class="etgrid stag">' + cards + '</div></div>');
   }
   function vEtapa(n) {
     var e = etapa(n);
@@ -234,7 +242,7 @@
     var list = S.situacoes.filter(function (s) { return s.etapa === e.n; });
     var rows = list.map(function (s, i) { return '<a class="row" href="#/situacao/' + esc(s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(s.icone) + '</div><div><b>' + esc(s.titulo) + '</b><small>' + esc(cat(s.categoria).nome) + '</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') || '<p class="sub">Nenhuma situação ligada a esta etapa ainda.</p>';
     var prev = etapa(e.n - 1), next = etapa(e.n + 1);
-    var inner = '<div class="view">' + topbar() + '<div class="crumb" style="margin-top:14px"><a href="#/etapas">Etapas</a> › <b>' + esc(e.nome) + '</b></div>' +
+    var inner = '<div class="view">' + topbar() + '<div class="crumb" style="margin-top:14px"><a href="#/ideias">Ideias</a> › <a href="#/etapas">Etapas do funil</a> › <b>' + esc(e.nome) + '</b></div>' +
       '<div class="sithead"><div class="ico c' + ((e.n - 1) % 4) + '" style="font-weight:800;font-size:24px;color:var(--icon)">' + e.n + '</div><h1>' + esc(e.nome) + '</h1></div>' +
       '<div class="sitgrid"><div class="stag"><div class="root"><span class="lbl">Objetivo</span><p>' + esc(e.objetivo) + '</p></div>' +
       '<div class="box" style="margin-top:16px"><span class="lbl">Perguntas para fazer</span><div class="qlist">' + (e.perguntas || []).map(function (q) { return '<div>“' + esc(q) + '”</div>'; }).join('') + '</div></div>' +
@@ -243,7 +251,7 @@
       '<div class="side"><div class="box"><span class="lbl">Navegar</span>' +
       (prev ? '<a class="mat" href="#/etapa/' + prev.n + '">' + ic('arrow') + 'Anterior: ' + esc(prev.nome) + '</a>' : '') +
       (next ? '<a class="mat" href="#/etapa/' + next.n + '">' + ic('arrow') + 'Próxima: ' + esc(next.nome) + '</a>' : '') + '</div></div></div></div>';
-    return layout('etapas', null, inner);
+    return layout('ideias', null, inner);
   }
 
 
@@ -631,9 +639,6 @@
     });
     var outros = fora.filter(function (l) { return !LK_CATS.some(function (c) { return c[0] === l.categoria; }); });
     if (outros.length) pastas.push({ t: 'Outros', d: outros.slice(0, 3).map(function (l) { return l.nome; }).join(', '), arr: outros });
-    var rows = [];
-    S.situacoes.forEach(function (s) { (s.materiais || []).forEach(function (m) { rows.push({ m: m, s: s }); }); });
-    var mh = rows.length ? '<div class="list stag">' + rows.map(function (r, i) { return '<a class="row" href="#/situacao/' + esc(r.s.id) + '"><div class="ico c' + (i % 4) + '">' + ic(r.m.tipo === 'Case' ? 'star' : 'file') + '</div><div><b>' + esc(r.m.titulo) + '</b><small>' + esc(r.m.tipo) + ' · usado em “' + esc(r.s.titulo) + '”</small></div>' + ic('arrow', 'arrow') + '</a>'; }).join('') + '</div>' : '<p class="empty">Nenhum material cadastrado ainda.</p>';
     var fold = '<div class="fg" id="lkfold">' + pastas.map(function (p, i) {
       return '<button type="button" class="fd" data-lkp="' + i + '"><span class="fi' + (p.vpn ? ' v' : '') + '">' + LK_FOLDER + '</span><span class="ft"><b>' + esc(p.t) + '</b><small>' + esc(p.d) + '</small></span><span class="cnt">' + p.arr.length + '</span></button>';
     }).join('') + '</div>';
@@ -644,7 +649,7 @@
     return layout('bib', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Repositório</h1><p class="sub">Links de sistemas e sites de consulta. Cada um abre numa nova aba.</p>' +
       '<div id="toppart"><label class="lsearch">' + ic('search') + '<input id="lksearch" type="search" placeholder="Buscar link…" autocomplete="off" aria-label="Buscar link"></label>' +
       '<div id="lkwrap">' + fold + panels + res + '<p class="empty" id="lknone" hidden>Nenhum link encontrado.</p></div></div>' +
-      mtHtml(mh, rows.length) + '</div>');
+      mtHtml('', 0) + '</div>');
   }
   function mtTree() {
     var ps = [], by = {};
@@ -822,8 +827,7 @@
     else if (p[0] === 'situacao') html = vSituacao(p[1]);
     else if (p[0] === 'categoria') html = vCategoria(p[1]);
     else if (p[0] === 'estrategia') html = vEstrategia(p[1], p[2]);
-    else if (p[0] === 'etapas') html = vEtapas();
-    else if (p[0] === 'etapa') html = vEtapa(p[1]);
+    else if (p[0] === 'ideias' || p[0] === 'etapas' || p[0] === 'etapa') html = isEditor() ? (p[0] === 'ideias' ? vIdeias(p[1]) : p[0] === 'etapas' ? vEtapas() : vEtapa(p[1])) : vHome();
     else if (p[0] === 'repositorio' || p[0] === 'biblioteca') html = vRepositorio();
     else if (p[0] === 'rotina') html = vRotina(p[1]);
     else if (p[0] === 'calendario') html = vCalendario();

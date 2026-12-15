@@ -468,3 +468,6 @@ ul.tp li b{display:inline;font-weight:800;color:#4B3FA0;font-size:inherit}
 /* Painel da pessoa: cabeçalho alinhado */
 .ohd .oav.big{margin:0}
 .ohd + .ochips{margin-top:20px}
+
+.ideiatag{display:inline-flex;gap:6px;align-items:center;font:800 11px Inter,sans-serif;letter-spacing:.6px;background:#F4D3EC;color:#7A2F6B;padding:4px 10px;border-radius:999px;margin-left:10px;vertical-align:middle}.ideiatag .i{width:13px;height:13px;stroke:#7A2F6B}
+a.fd{text-decoration:none;color:inherit}
