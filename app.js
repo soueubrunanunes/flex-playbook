@@ -107,6 +107,7 @@
       '<div class="pbbody" ' + (rotOpen ? '' : 'hidden') + '>' +
       '<a class="nav ' + (active === 'rot:g' ? 'on' : '') + '" href="#/rotina/gestao">' + ic('brief') + 'Gestão</a>' +
       '<a class="nav ' + (active === 'rot:f' ? 'on' : '') + '" href="#/rotina/forca">' + ic('chat') + 'Força de vendas</a></div>' +
+      '<a class="nav ' + (active === 'prop' ? 'on' : '') + '" href="#/proposta">' + ic('dollar') + 'Gerador de proposta</a>' +
       '<a class="nav ' + (active === 'org' ? 'on' : '') + '" href="#/organograma">' + ic('org') + 'Organograma</a>' +
       '<a class="nav ' + (active === 'bib' ? 'on' : '') + '" href="#/repositorio">' + ic('clip') + 'Repositório</a>' +
       (isEditor() ? '<a class="nav ' + (active === 'ideias' ? 'on' : '') + '" href="#/ideias">' + ic('bulb') + 'Ideias</a>' : '');
@@ -119,7 +120,7 @@
   function bottomNav(active) {
     function a(h, i, t, on) { return '<a href="' + h + '" class="' + (on ? 'on' : '') + '"><span class="p">' + ic(i) + '</span>' + t + '</a>'; }
     var first = S.categorias[0] ? S.categorias[0].id : 'objecoes';
-    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
+    return '<nav class="bnav" aria-label="Navegação">' + a('#/calendario', 'cal', 'Calendário', active === 'cal') + a('#/', 'book', 'Playbook', /^cat|^est:|^home$/.test(active)) + a('#/rotina/forca', 'clock', 'Rotina', /^rot:/.test(active)) + a('#/proposta', 'dollar', 'Proposta', active === 'prop') + a('#/repositorio', 'clip', 'Repositório', active === 'bib') + '</nav>';
   }
   function layout(active, sub, inner) {
     return '<div class="shell">' + sidebar(active, sub) + '<div class="scrim" data-act="close-menu"></div><main id="main">' + inner + '</main></div>' + bottomNav(active);
@@ -783,6 +784,149 @@
     document.querySelectorAll('#boidx a').forEach(function (a) { var ok = !q || a.getAttribute('data-n').indexOf(q) > -1; a.hidden = !ok; if (ok) n++; });
     document.getElementById('bonone').hidden = n > 0;
   });
+  /* ---------- Gerador de proposta ---------- */
+  var GP = { ready: null, eng: null, cat: null, cities: null, props: [] };
+  function gpNorm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  async function gpLoad() {
+    if (GP.ready) return GP.ready;
+    GP.ready = (async function () {
+      var kr = await sb.from('org_config').select('valor').eq('chave', 'catalogo_chave').maybeSingle();
+      var hex = kr.data && kr.data.valor;
+      if (!hex) throw new Error('Não foi possível abrir o catálogo agora. Tente de novo em instantes.');
+      var resp = await fetch('proposta-catalogo.bin?v=1'); if (!resp.ok) throw new Error('Catálogo indisponível.');
+      var buf = new Uint8Array(await resp.arrayBuffer());
+      var key = await crypto.subtle.importKey('raw', new Uint8Array(hex.match(/../g).map(function (h) { return parseInt(h, 16); })), 'AES-GCM', false, ['decrypt']);
+      var gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+      var txt = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      GP.cat = JSON.parse(txt);
+      GP.eng = await import('./proposta/engine.mjs?v=1');
+      var cr = await fetch('proposta/cidades.json?v=1'); GP.cities = (await cr.json()).map(function (c) { return { n: c[0], u: c[1], k: gpNorm(c[0]) }; });
+    })();
+    GP.ready.catch(function () { GP.ready = null; });
+    return GP.ready;
+  }
+  var GP_UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+  var GP_MODOS = [['mobile', 'Móvel avulso'], ['combo', 'Móvel + internet'], ['combo_fixed', 'Móvel + internet + fixo'], ['fiber', 'Internet avulsa'], ['fiber_fixed', 'Internet + fixo'], ['tv', 'Internet + TV'], ['tv_fixed', 'Internet + TV + fixo'], ['complete', 'Móvel + internet + TV'], ['complete_fixed', 'Móvel + internet + TV + fixo']];
+  function vProposta() {
+    function fld(label, inner, cls, id) { return '<label class="gpf ' + (cls || '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + label + inner + '</label>'; }
+    function inp(name, extra) { return '<input name="' + name + '" ' + (extra || '') + '>'; }
+    function chk(name, label, id) { return '<label class="gpc full" id="' + id + '"><input type="checkbox" name="' + name + '"> ' + label + '</label>'; }
+    var form = '<form id="gp" class="gpn" novalidate autocomplete="off"><h2>Dados do cliente</h2><div class="gpg">' +
+      fld('Perfil', '<select name="segment"><option>CNPJ</option><option>CPF</option></select>') +
+      fld('Situação', '<select name="situacao"><option value="atual">Já possui serviços</option><option value="nova">Nova contratação</option></select>') +
+      '<div class="full gpcity"><label class="gpf">Cidade' + inp('city', 'maxlength="100" placeholder="Digite a cidade…"') + '</label><label class="gpf">UF<select name="uf"><option value="">—</option>' + GP_UFS.map(function (u) { return '<option>' + u + '</option>'; }).join('') + '</select></label><div class="gpsug" id="gpsug" hidden></div></div>' +
+      fld('Serviços na proposta', '<select name="modo">' + GP_MODOS.map(function (m) { return '<option value="' + m[0] + '">' + m[1] + '</option>'; }).join('') + '</select>', 'full') +
+      fld('Linhas móveis', inp('lines', 'type="number" min="1" max="20" value="1"'), '', 'gp-lines') +
+      fld('<span id="gp-blabel">Valor que paga hoje (R$)</span>', inp('budget', 'inputmode="decimal" maxlength="20" placeholder="Ex.: 250,00"'), '', 'gp-budget') +
+      fld('GB atuais no total', inp('currentGB', 'type="number" min="0" max="20000" placeholder="Opcional"'), '', 'gp-cgb') +
+      fld('GB mínimos desejados', inp('targetGB', 'type="number" min="0" max="20000" placeholder="Opcional"'), '', 'gp-dgb') +
+      fld('Internet atual (Mega)', inp('currentSpeedMbps', 'type="number" min="0" max="10000" placeholder="Opcional"'), '', 'gp-cfib') +
+      fld('Internet desejada (Mega)', inp('speedMbps', 'type="number" min="0" max="10000" placeholder="Opcional"'), '', 'gp-dfib') +
+      fld('Pacote de TV', '<select name="tv"><option value="Essencial">Essencial</option><option value="Avançado">Avançado</option><option value="Completo">Completo</option></select>', 'full', 'gp-tv') +
+      chk('currentVoice', 'Já possui telefone fixo', 'gp-cvoice') +
+      '<p class="gph full" id="gp-help">Em branco, o mínimo será a franquia atual informada.</p></div>' +
+      '<details class="gpmore"><summary>Condições da proposta <span>(portabilidade, débito, convergência, anual…)</span></summary><div class="gpg">' +
+      fld('Linhas em portabilidade', inp('portLines', 'type="number" min="0" max="1" value="0"'), 'full', 'gp-port') +
+      chk('debit', 'Débito automático elegível', 'gp-debit') + chk('convergence', 'Convergência elegível', 'gp-conv') + chk('allowAnnual', 'Incluir ofertas com cobrança anual', 'gp-annual') +
+      fld('Referência do cliente', inp('reference', 'maxlength="120" placeholder="Opcional"')) + fld('Assinatura', inp('consultant', 'maxlength="120" placeholder="Opcional"')) +
+      '</div></details><button class="gpbtn" type="submit" id="gp-go" disabled>Carregando catálogo…</button></form>';
+    var res = '<div class="gpn"><h2>Propostas</h2><p class="gpnote" id="gp-note">Preencha os dados do cliente e clique em <b>Gerar propostas</b>. Até 3 opções aparecem aqui, com a comparação e o texto pronto para copiar.</p>' +
+      '<div class="gpopts" id="gp-opts" hidden></div>' +
+      '<div id="gp-sel" hidden><h3>Hoje × proposta escolhida</h3><div class="gpscroll"><table class="gpt"><thead><tr><th>Serviço</th><th>Hoje</th><th>Proposta</th></tr></thead><tbody id="gp-cmp"></tbody></table></div>' +
+      '<p class="gpsave" id="gp-save" hidden></p><ul class="gpal" id="gp-chg" hidden></ul>' +
+      '<details class="gpdet"><summary>Composição, condições e fontes</summary><ul id="gp-comp"></ul><p class="gph" id="gp-src"></p></details>' +
+      '<label class="gpc"><input type="checkbox" id="gp-ok"> Conferi vigência, cobertura e elegibilidade</label>' +
+      '<label class="gph" for="gp-txt" style="margin-top:12px;display:block">Texto para o cliente</label><textarea id="gp-txt" class="gptx" readonly rows="14"></textarea>' +
+      '<button type="button" class="gpbtn" id="gp-copy" disabled>Copiar proposta</button><p class="gph" id="gp-cst" role="status"></p></div></div>';
+    return layout('prop', null, '<div class="view">' + topbar() + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Gerador de proposta</h1><p class="sub">Informe o que o cliente tem hoje e compare as ofertas Vivo Empresas na hora da ligação.</p><div class="gpgrid">' + form + res + '</div></div>');
+  }
+  function gpBind() {
+    var f = document.getElementById('gp'); if (!f) return;
+    var $ = function (id) { return document.getElementById(id); };
+    var el = function (n) { return f.elements.namedItem(n); };
+    var money = function (c) { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c / 100); };
+    function svc() { var m = el('modo').value; return { mobile: /^(mobile|combo|complete)/.test(m), fiber: m !== 'mobile', voice: /_fixed$/.test(m), tv: /^(tv|complete)/.test(m) }; }
+    function show(id, on) { var c = $(id); c.hidden = !on; c.querySelectorAll('input,select').forEach(function (i) { i.disabled = !on; }); }
+    function fields() {
+      var s = svc(), nova = el('situacao').value === 'nova', cnpj = el('segment').value === 'CNPJ';
+      show('gp-lines', s.mobile); show('gp-cgb', s.mobile && !nova); show('gp-dgb', s.mobile); show('gp-cfib', s.fiber && !nova); show('gp-dfib', s.fiber);
+      show('gp-cvoice', s.fiber && !nova); show('gp-tv', s.tv); show('gp-port', s.mobile && cnpj); show('gp-debit', s.mobile && cnpj); show('gp-conv', s.mobile && s.fiber && cnpj);
+      $('gp-help').hidden = !s.mobile || nova;
+      $('gp-blabel').textContent = nova ? 'Orçamento mensal (R$)' : 'Valor que paga hoje (R$)';
+      el('portLines').max = el('lines').value || '1';
+    }
+    function note(t, err, html) { var n = $('gp-note'); if (html) n.innerHTML = t; else n.textContent = t; n.classList.toggle('err', !!err); n.hidden = false; }
+    function clear() { GP.props = []; $('gp-opts').innerHTML = ''; $('gp-opts').hidden = true; $('gp-sel').hidden = true; $('gp-ok').checked = false; $('gp-copy').disabled = true; $('gp-cst').textContent = ''; }
+    function cityOf() {
+      var c = el('city').value.trim(), u = el('uf').value; if (!c) return { ok: true, city: '', uf: u };
+      if (!GP.cities) return { ok: false, msg: 'O catálogo ainda está carregando.' };
+      var k = gpNorm(c.replace(/\s*[\/–-]\s*[A-Za-z]{2}\s*$/, '')), m = c.match(/[\/–-]\s*([A-Za-z]{2})\s*$/), uu = u || (m ? m[1].toUpperCase() : '');
+      var f = GP.cities.filter(function (x) { return x.k === k && (!uu || x.u === uu); });
+      if (f.length === 1) return { ok: true, city: f[0].n, uf: f[0].u };
+      if (f.length > 1) return { ok: false, msg: 'Há mais de uma cidade com esse nome. Escolha a UF.' };
+      return { ok: false, msg: 'Cidade não encontrada. Escolha uma cidade da lista.' };
+    }
+    function optNum(n) { return el(n).disabled || el(n).value === '' ? null : Number(el(n).value); }
+    function payload(ct) {
+      var s = svc(), cnpj = el('segment').value === 'CNPJ';
+      return { segment: el('segment').value, newCustomer: el('situacao').value === 'nova', city: ct.city, uf: ct.uf, lines: s.mobile ? Number(el('lines').value) : 0, withFiber: s.fiber, voice: s.voice, tv: s.tv ? el('tv').value : '', budget: el('budget').value.trim(),
+        currentGB: optNum('currentGB'), targetGB: optNum('targetGB'), currentSpeedMbps: optNum('currentSpeedMbps'), speedMbps: optNum('speedMbps'),
+        currentVoice: !el('currentVoice').disabled && el('currentVoice').checked, portLines: s.mobile && cnpj ? optNum('portLines') || 0 : 0, debit: s.mobile && cnpj && el('debit').checked,
+        convergence: s.mobile && s.fiber && cnpj && el('convergence').checked, allowAnnual: el('allowAnnual').checked, reference: el('reference').value.trim(), consultant: el('consultant').value.trim() };
+    }
+    function li(items) { return items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join(''); }
+    function pick(i) {
+      var p = GP.props[i];
+      $('gp-opts').querySelectorAll('button').forEach(function (b, j) { b.setAttribute('aria-pressed', String(j === i)); });
+      $('gp-cmp').innerHTML = p.comparacao.map(function (r) { return '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td><td><b>' + esc(r[2]) + '</b></td></tr>'; }).join('');
+      var sv = p.monthlySavingCents; $('gp-save').hidden = sv == null || sv === undefined; $('gp-save').textContent = sv > 0 ? 'Economia de ' + money(sv) + '/mês' : sv === 0 ? 'Mantém o valor mensal' : '';
+      if (!(sv > 0) && sv !== 0) $('gp-save').hidden = true;
+      $('gp-chg').innerHTML = li(p.alteracoes); $('gp-chg').hidden = !p.alteracoes.length;
+      var cond = Array.from(new Set(p.rules)); if (p.setupCents) cond.push('Instalação ou adesão de ' + money(p.setupCents)); if (p.annualCents) cond.push('Cobrança anual de ' + money(p.annualCents));
+      $('gp-comp').innerHTML = li(p.components.map(function (c) { return c.name + ' · ' + money(c.cents); }).concat(cond));
+      $('gp-src').textContent = p.sources.map(function (s) { return s.book + ' · p. ' + s.page; }).join('  |  ');
+      $('gp-txt').value = p.textoWhatsApp; $('gp-cst').textContent = ''; $('gp-sel').hidden = false;
+    }
+    function render(r) {
+      GP.props = r.propostas;
+      if (!GP.props.length) { note(r.mensagem || 'Nenhuma proposta compatível.'); return; }
+      note(GP.props.length === 1 ? '1 opção disponível' : GP.props.length + ' opções disponíveis');
+      $('gp-opts').innerHTML = GP.props.map(function (p, i) {
+        var d = []; if (p.lines) d.push(p.lines + ' linha(s) · ' + p.totalGB + 'GB no total'); if (p.speedMbps) d.push(p.speedMbps + ' Mega'); if (p.voice) d.push('Fixo'); if (p.tv) d.push('TV ' + p.tv);
+        var sv = p.monthlySavingCents > 0 ? '<small>economiza ' + money(p.monthlySavingCents) + '/mês</small>' : '';
+        return '<button type="button" class="gpop" data-i="' + i + '" aria-pressed="false"><span><span class="gpt1">' + esc(p.titulo) + '</span><b>' + esc(p.name) + '</b><small>' + esc(d.join(' · ')) + '</small></span><span class="gppr"><strong>' + money(p.monthlyCents) + '</strong>' + sv + '</span></button>';
+      }).join('');
+      $('gp-opts').hidden = false; $('gp-opts').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { pick(Number(b.getAttribute('data-i'))); }); });
+      pick(0);
+    }
+    f.addEventListener('input', function (e) { clear(); fields(); note('Gere as propostas com os dados informados.'); if (e.target && e.target.name === 'city') sug(); });
+    f.addEventListener('change', function (e) { fields(); if (e.target && e.target.name === 'uf') sug(); });
+    function sug() {
+      var box = $('gpsug'), q = gpNorm(el('city').value), u = el('uf').value;
+      if (!GP.cities || q.length < 2) { box.hidden = true; return; }
+      var toks = q.split(' '), r = GP.cities.filter(function (c) { return (!u || c.u === u) && toks.every(function (t) { return c.k.indexOf(t) > -1; }); }).sort(function (a, b) { return (a.k.indexOf(q) === 0 ? 0 : 1) - (b.k.indexOf(q) === 0 ? 0 : 1) || a.n.localeCompare(b.n, 'pt-BR'); }).slice(0, 8);
+      if (!r.length || (r.length === 1 && gpNorm(r[0].n) === q && (!u || r[0].u === u) && el('city').value === r[0].n)) { box.hidden = true; return; }
+      box.innerHTML = r.map(function (c) { return '<button type="button" data-n="' + esc(c.n) + '" data-u="' + c.u + '">' + esc(c.n) + ' <span>' + c.u + '</span></button>'; }).join(''); box.hidden = false;
+    }
+    $('gpsug').addEventListener('mousedown', function (e) { var b = e.target.closest('button'); if (!b) return; e.preventDefault(); el('city').value = b.getAttribute('data-n'); el('uf').value = b.getAttribute('data-u'); $('gpsug').hidden = true; clear(); });
+    el('city').addEventListener('blur', function () { setTimeout(function () { $('gpsug').hidden = true; }, 150); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); clear();
+      if (!GP.eng) { note('O catálogo ainda está carregando.', true); return; }
+      var s = svc(), nova = el('situacao').value === 'nova', ct = cityOf();
+      if (!ct.ok) { note(ct.msg, true); return; }
+      if (nova && (!ct.city || !ct.uf)) { note('Informe a cidade e a UF da nova contratação.', true); return; }
+      if (!nova && !el('budget').value.trim()) { note('Informe o valor que o cliente paga hoje.', true); return; }
+      try { render(GP.eng.gerarPropostas(payload(ct), GP.cat.offers, { bonusPolicy: GP.cat.bonusPolicy })); } catch (err) { note(err.message || 'Não foi possível gerar as propostas.', true); }
+    });
+    $('gp-ok').addEventListener('change', function () { $('gp-copy').disabled = !$('gp-ok').checked; });
+    $('gp-copy').addEventListener('click', async function () {
+      try { await navigator.clipboard.writeText($('gp-txt').value); $('gp-cst').textContent = 'Proposta copiada.'; } catch (e) { $('gp-txt').focus(); $('gp-txt').select(); $('gp-cst').textContent = 'Texto selecionado. Copie pelo teclado ou pelo menu do celular.'; }
+    });
+    fields();
+    var go = $('gp-go');
+    gpLoad().then(function () { go.disabled = false; go.textContent = 'Gerar propostas'; }, function (e) { go.textContent = 'Catálogo indisponível'; note(e.message || 'Não foi possível carregar o catálogo.', true); });
+  }
   function vConta() {
     var inner = '<div class="view">' + topbar('') + '<h1 class="big" style="font-size:clamp(28px,3.6vw,42px)">Minha conta</h1>' +
       '<div class="box" style="margin-top:20px;max-width:560px"><span class="lbl">Seus dados</span><p style="margin-top:8px;font-size:17px"><b>' + esc(S.user.nome) + '</b><br><span class="sub" style="font-size:15px">' + esc(S.user.email) + ' · ' + papelLabel('Editor') + '</span></p></div>' +
@@ -890,6 +1034,7 @@
     else if (p[0] === 'calendario') html = vCalendario();
     else if (p[0] === 'organograma') html = vOrganograma();
     else if (p[0] === 'book-objecoes') html = vBookObj(p[1]);
+    else if (p[0] === 'proposta') html = vProposta();
     else if (p[0] === 'conta') html = vConta();
     else if (p[0] === 'editar') html = vEditar(p[1]);
     else html = vHome();
@@ -899,6 +1044,7 @@
     if (p[0] === 'book-objecoes' && p[1] && p[1].charAt(0) === 'o') { var bo = document.getElementById(p[1]); if (bo) bo.scrollIntoView({ block: 'center' }); }
     if (!p.length) bindSearch();
     if (p[0] === 'organograma') orgBind();
+    if (p[0] === 'proposta') gpBind();
     if (p[0] === 'situacao' && sit(p[1])) track(p[1]);
   }
   function track(id) {

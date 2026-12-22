@@ -516,3 +516,33 @@ a.fd{text-decoration:none;color:inherit}
 .tip{margin-top:12px;background:#FFF6D8;border-radius:12px;padding:10px 12px;font-size:14px;color:#6b5510}
 mark.ph{background:#FFE9A8;color:inherit;border-radius:4px;padding:0 3px}
 @media(max-width:640px){.how .steps,.bocats,.boidx{grid-template-columns:1fr}}
+
+/* Gerador de proposta */
+.gpgrid{display:grid;grid-template-columns:400px 1fr;gap:20px;margin-top:18px;align-items:start}
+.gpn{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:var(--shadow);min-width:0}
+.gpn h2{margin:0 0 12px;font-size:17px}.gpn h3{margin:20px 0 8px;font-size:15px}
+.gpg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gpg .full{grid-column:1/3}
+.gpf{display:block;font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}.gpf[hidden],.gpc[hidden]{display:none}
+.gpf input,.gpf select{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:14.5px;color:var(--ink);background:#fff;font-weight:400}
+.gpf input:focus,.gpf select:focus{outline:2px solid var(--primary);outline-offset:1px}
+.gpcity{display:grid;grid-template-columns:1fr 90px;gap:12px;position:relative}
+.gpsug{position:absolute;left:0;top:100%;width:calc(100% - 102px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);z-index:5;overflow:hidden}
+.gpsug button{all:unset;display:flex;justify-content:space-between;box-sizing:border-box;width:100%;padding:9px 12px;cursor:pointer;font-size:14.5px}.gpsug button:hover{background:var(--soft)}.gpsug span{color:var(--muted);font-size:13px}
+.gpc{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);font-weight:500;margin-top:6px}
+.gph{font-size:13px;color:var(--muted);margin:6px 0 0}
+.gpmore{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.gpmore summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--icon);margin-bottom:12px}.gpmore summary span{font-weight:400;color:var(--muted)}
+.gpbtn{display:block;width:100%;margin-top:16px;border:0;background:var(--primary-d);color:#fff;padding:13px;border-radius:14px;font:inherit;font-weight:700;cursor:pointer}.gpbtn:disabled{opacity:.55;cursor:not-allowed}
+.gpnote{color:var(--muted);font-size:14.5px;margin:0}.gpnote.err{color:#B3261E;font-weight:600}
+.gpopts{display:grid;gap:10px;margin-top:12px}
+.gpop{all:unset;box-sizing:border-box;display:flex;gap:14px;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer}
+.gpop[aria-pressed=true]{border-color:var(--primary-d);background:var(--soft)}
+.gpop .gpt1{display:block;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--icon);text-transform:uppercase}.gpop b{display:block;font-size:15.5px;margin-top:2px}.gpop small{color:var(--muted);font-size:13px}
+.gppr{text-align:right;flex:none}.gppr strong{font-size:20px;display:block}.gppr small{display:block;color:#1E7E34;font-weight:600}
+.gpscroll{overflow-x:auto}.gpt{width:100%;border-collapse:collapse;font-size:14px}.gpt th,.gpt td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}.gpt thead th{color:var(--muted);font-size:12.5px}.gpt tbody th{font-weight:400}
+.gpsave{margin:10px 0 0;background:#E7F5EC;color:#1E7E34;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14.5px}
+.gpal{margin:8px 0 0;padding:10px 14px 10px 30px;background:#FFF6D8;color:#6b5510;border-radius:12px;font-size:14px}
+.gpdet{margin-top:12px;font-size:14px}.gpdet summary{cursor:pointer;font-weight:600;color:var(--icon)}.gpdet ul{margin:8px 0;padding-left:20px;font-size:13.5px;color:var(--ink)}
+.gptx{display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:13.5px;line-height:1.5;background:#fafaff;color:var(--ink);resize:vertical}
+@media(max-width:960px){.gpgrid{grid-template-columns:1fr}}
+@media(max-width:480px){.gpg,.gpcity{grid-template-columns:1fr}.gpg .full{grid-column:auto}.gpsug{width:100%}}
+@media(max-width:980px){.bnav a{width:auto;flex:1;min-width:0}.bnav a .p{padding:4px 14px}}
