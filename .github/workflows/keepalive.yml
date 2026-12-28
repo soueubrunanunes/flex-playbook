@@ -1,0 +1,16 @@
+name: Manter Supabase ativo
+# Faz uma consulta leve no banco a cada 6 horas, para o projeto gratuito não ser pausado por inatividade.
+# Usa só a chave publicável (a mesma do config.js) e lê a tabela public.keepalive, que não tem dados sensíveis.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o banco
+        run: |
+          code=$(curl -s -o resp.json -w '%{http_code}' 'https://onjcfsdjqtfdreriabyu.supabase.co/rest/v1/keepalive?select=nota' -H 'apikey: sb_publishable_NT8QD8_YRuVb5NYcDcs0VQ_bAID1xg2' -H 'Authorization: Bearer sb_publishable_NT8QD8_YRuVb5NYcDcs0VQ_bAID1xg2')
+          echo "HTTP $code"; cat resp.json
+          test "$code" = "200"
