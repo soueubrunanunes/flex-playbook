@@ -369,6 +369,16 @@
           ORG.fotos = JSON.parse(new TextDecoder().decode(pt));
         }
       } catch (e) { ORG.fotos = null; }
+      try {
+        var k2 = await sb.from('org_config').select('valor').eq('chave', 'fotos2_chave').maybeSingle();
+        var hex2 = k2.data && k2.data.valor;
+        if (hex2) {
+          var r2 = await fetch('fotos2.bin?v=1'); var b2 = new Uint8Array(await r2.arrayBuffer());
+          var key2 = await crypto.subtle.importKey('raw', new Uint8Array(hex2.match(/../g).map(function (h) { return parseInt(h, 16); })), 'AES-GCM', false, ['decrypt']);
+          var p2 = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b2.slice(0, 12) }, key2, b2.slice(12))));
+          ORG.fotos = Object.assign(ORG.fotos || {}, p2);
+        }
+      } catch (e) { /* sem fotos extras */ }
     }
     orgDraw();
     if (!ORG.bound) { ORG.bound = true; window.addEventListener('resize', function () { if (document.getElementById('orgstage') && document.getElementById('orgsv')) orgLines(); }); }
